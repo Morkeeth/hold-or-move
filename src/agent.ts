@@ -1,10 +1,7 @@
 // The agent: read the position, price HOLD against one bounded move, ask the owner, execute, reconcile.
-// Usage:
-//   run src/agent.ts decide  <tokenId>        -> receipts/<id>.json  (HOLD, or AWAITING_APPROVAL with a plan)
-//   run src/agent.ts approve <receiptId>      -> the owner signs the exact plan (EIP-712)
-//   run src/agent.ts execute <receiptId>      -> verifies the signature, sends the move, reconciles quoted vs mined
+// Command line: src/cli.ts
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { pathToFileURL, fileURLToPath } from "node:url";
+import { fileURLToPath } from "node:url";
 import { encodeFunctionData, parseEventLogs, recoverTypedDataAddress, keccak256, type Hex, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { pub, walletFor, loadKey, posmAbi, erc20, readPosition, readSlot0, moveCalldata, poolIdOf, type Position } from "./chain.ts";
@@ -212,18 +209,4 @@ export async function execute(id: string) {
   r.status = "MINED";
   save(r);
   return r;
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [cmd, arg] = process.argv.slice(2);
-  const out =
-    cmd === "decide" ? await decideFor(BigInt(arg)) :
-    cmd === "approve" ? await approve(arg) :
-    cmd === "execute" ? await execute(arg) : null;
-  if (!out) { console.error("usage: decide <tokenId> | approve <receiptId> | execute <receiptId>"); process.exit(2); }
-  const d = out.decision;
-  console.log(`${out.status}  ${out.id}`);
-  console.log(`hold $${out.hold.feesUsd}  move $${out.move.feesUsd}  cost $${d.costUsd} (swap $${out.swap.costUsd}, gas $${out.gas.usd})  net $${d.netUsd}`);
-  console.log(d.reason);
-  if (out.execution) console.log(`mined ${out.execution.tx}  gas ${out.execution.gasUsed}  new position #${out.execution.newTokenId}`);
 }

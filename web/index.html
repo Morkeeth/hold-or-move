@@ -59,7 +59,7 @@
   .quiet { all: unset; cursor: pointer; color: var(--mute); font-size: 15px; }
   .status { font-size: 14px; color: var(--mute); min-height: 20px; }
   .screen { animation: in 260ms ease-out; }
-  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes in { from { transform: translateY(6px); } to { transform: none; } }
   @media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
   @media (max-width: 420px) { h1 { font-size: 26px; } .big { font-size: 54px; } header { margin-bottom: 40px; } }
 </style>
@@ -123,7 +123,7 @@ function latestFor(id) { return state.receipts.find((r) => r.position.tokenId ==
 
 function nav() {
   $("#nav").innerHTML = positionsList().map((id) =>
-    `<button aria-current="${id === view.tokenId}" onclick="pick('${id}')">#${id}</button>`).join("") +
+    `<button aria-current="${id === view.tokenId}" onclick="pick('${id}')">${latestFor(id) ? usd(latestFor(id).position.valueUsd, 0) : "#" + id}</button>`).join("") +
     (state.live ? "" : `<span>recorded run</span>`);
 }
 function pick(id) { view = { tokenId: id, screen: "position", receipt: latestFor(id) ?? null, busy: "" }; render(); }
@@ -148,7 +148,9 @@ function rail(r, { showNext = false, range = null } = {}) {
 
 function sources(r) {
   const w = r.market.window;
-  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price. Swap: ${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}. Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei mainnet. The position lives on ${esc(r.chain.name)}.</p>`;
+  const gap = Math.abs(r.market.execUsd / r.market.ethUsd - 1);
+  const gapNote = gap > 0.01 ? ` The test pool's price is ${(gap * 100).toFixed(1)}% away from mainnet (${price(r.market.ethUsd)}).` : "";
+  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price. Swap: ${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}. Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei mainnet. The position lives on ${esc(r.chain.name)}.${gapNote}</p>`;
 }
 
 const screens = {
@@ -165,8 +167,7 @@ const screens = {
         <dt>Holds</dt><dd>${holds}</dd>
         <dt>Earning fees now</dt><dd>${p.inRange ? "yes" : "no"}</dd>
       </dl>
-      <div class="actions"><button class="go" onclick="doDecide()" ${view.busy ? "disabled" : ""}>Should I move it?</button><span class="status">${esc(view.busy)}</span></div>
-      ${sources(r)}`;
+      <div class="actions"><button class="go" onclick="doDecide()" ${view.busy ? "disabled" : ""}>Should I move it?</button><span class="status">${esc(view.busy)}</span></div>`;
   },
   decision(r) {
     const d = r.decision, move = d.verdict === "MOVE";
@@ -174,8 +175,8 @@ const screens = {
     const w = (v) => Math.max(0.5, (Math.max(0, v) / m) * 100);
     return `<p class="meta">Position #${r.position.tokenId} · next 24 hours</p>
       <p class="verdict ${move ? "move" : ""}">${move ? "Move" : "Hold"}</p>
-      <p class="big num">${signed(d.netUsd)}</p>
-      <p class="under">${move ? "more than holding, after every cost" : "what moving would cost you, net"}</p>
+      <p class="big num">${move ? signed(d.netUsd) : usd(-d.netUsd)}</p>
+      <p class="under">${move ? "more than holding, after every cost" : "kept by not moving"}</p>
       <p class="reason">${esc(d.reason)}</p>
       <div class="scale">
         <span class="k">Hold earns</span><div class="bar cost" style="width:${w(r.hold.feesUsd)}%"></div><span class="v num">${usd(r.hold.feesUsd)}</span>

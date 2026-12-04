@@ -35,10 +35,12 @@ const initCode = (name: string, sym: string, dec: number) =>
 
 const usdcInit = initCode("Test USDC (LP demo)", "tUSDC", 6);
 const wethInit = initCode("Test WETH (LP demo)", "tWETH", 18);
-const usdcSalt = pad(toHex(1), { size: 32 });
+// SETUP_TAG gives a fresh pair of tokens and a fresh pool at today's price (default "1").
+const TAG = BigInt(process.env.SETUP_TAG ?? "1") * 1_000_000n;
+const usdcSalt = pad(toHex(TAG + 1n), { size: 32 });
 const usdcAddr = create2Address(usdcSalt, usdcInit);
 // tWETH must sort first so the pool's tick has the same meaning as mainnet ETH/USDC.
-let n = 1;
+let n = TAG + 2n;
 while (create2Address(pad(toHex(n), { size: 32 }), wethInit).toLowerCase() >= usdcAddr.toLowerCase()) n++;
 const wethSalt = pad(toHex(n), { size: 32 });
 const wethAddr = create2Address(wethSalt, wethInit);
