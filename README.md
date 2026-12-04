@@ -40,6 +40,21 @@ anvil --fork-url https://ethereum-sepolia-rpc.publicnode.com --chain-id 11155111
 node dist/server.mjs                 # the four screens at http://localhost:4173
 ```
 
+Settings, all optional:
+
+| Variable | Default | What it sets |
+|---|---|---|
+| `EXEC_RPC` | `http://127.0.0.1:8545` | The chain the agent acts on: your anvil fork, or a Sepolia RPC |
+| `MAINNET_RPC` | publicnode | Where the swaps, quotes and gas price are read |
+| `PORT` | `4173` | The app's port |
+| `GAS_GWEI_OVERRIDE` | none | Fork only. Prices gas by hand so you can see a MOVE; the receipt and screen say so |
+
+Another anvil port: `anvil --port 8546 ...`, then `EXEC_RPC=http://127.0.0.1:8546 ./scripts/story.sh`.
+
+**HOLD is the usual answer.** When mainnet gas is high, both positions say HOLD and the story stops there. To see the full path on a fork (MOVE, approve, execute, check again): `GAS_GWEI_OVERRIDE=2 ./scripts/story.sh`.
+
+`npm run keys` writes your new owner address into `policy.json`, so git shows it as changed. That is expected.
+
 The keys are git-ignored. On a fork, anvil funds the agent wallet. On Sepolia, the agent wallet needs about 0.05 Sepolia ETH from a faucet; set `EXEC_RPC` to a Sepolia RPC. A fork of the public Sepolia RPC only serves recent state, so start a fresh `anvil` before each run.
 
 To check one position on a timer and stop at the first MOVE: `scripts/watch.sh <tokenId> [minutes]`. Every check is kept as a receipt and shows in the app's Checks list.

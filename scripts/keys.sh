@@ -7,7 +7,7 @@ mkdir -p secrets && chmod 700 secrets
 for who in agent owner; do
   if [ ! -s "secrets/$who.json" ]; then
     cast wallet new --json > "secrets/$who.json.tmp" && chmod 600 "secrets/$who.json.tmp"
-    node -e "require('./secrets/$who.json.tmp')[0].private_key" && mv "secrets/$who.json.tmp" "secrets/$who.json"
+    node -e "if(!JSON.parse(require('fs').readFileSync('secrets/$who.json.tmp','utf8'))[0].private_key)process.exit(1)" && mv "secrets/$who.json.tmp" "secrets/$who.json"
   fi
 done
 OWNER=$(node -e "console.log(require('./secrets/owner.json')[0].address)")
