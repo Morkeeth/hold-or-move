@@ -39,23 +39,22 @@ export const mainnetGasPrice = () => mainnetClient.getGasPrice();
 
 export type Quote = { venue: string; amountOut: bigint; gasEstimate: bigint; midEthUsd: number };
 
-/** Best exact-input quote across the two deepest Uniswap ETH/USDC pools, at the snapshot block. */
+/** Exact-input quote on two fixed pools, Uniswap v4 ETH/USDC 0.05% and v3 WETH/USDC 0.05%, at one block.
+ *  The larger output wins. Gas differences between the two are small next to the swap and are not ranked. */
 export async function quoteBest(sellEth: boolean, amountIn: bigint, block: bigint): Promise<Quote> {
   const zero = "0x0000000000000000000000000000000000000000" as const;
-  const [[v4Sqrt], [v3Sqrt]] = await Promise.all([
-    mainnetClient.readContract({ address: MAINNET.stateView, abi: stateView, functionName: "getSlot0", args: [MAINNET.poolId], blockNumber: block }),
-    mainnetClient.readContract({ address: V3_POOL, abi: v3PoolAbi, functionName: "slot0", blockNumber: block }),
-  ]);
-  const v4Mid = (Number(v4Sqrt) / 2 ** 96) ** 2 * 1e12; // ETH is token0
-  const v3Mid = 1e12 / (Number(v3Sqrt) / 2 ** 96) ** 2; // USDC is token0, WETH token1
+  const v4Mid = mainnetClient.readContract({ address: MAINNET.stateView, abi: stateView, functionName: "getSlot0", args: [MAINNET.poolId], blockNumber: block })
+    .then(([sq]) => (Number(sq) / 2 ** 96) ** 2 * 1e12); // ETH is token0
+  const v3Mid = mainnetClient.readContract({ address: V3_POOL, abi: v3PoolAbi, functionName: "slot0", blockNumber: block })
+    .then(([sq]) => 1e12 / (Number(sq) / 2 ** 96) ** 2); // USDC is token0, WETH token1
   const v4 = mainnetClient.simulateContract({
     address: MAINNET.quoter, abi: quoterV4, functionName: "quoteExactInputSingle", blockNumber: block,
     args: [{ poolKey: { currency0: zero, currency1: MAINNET.usdc, fee: MAINNET.fee, tickSpacing: MAINNET.tickSpacing, hooks: zero }, zeroForOne: sellEth, exactAmount: amountIn, hookData: "0x" }],
-  }).then(({ result }) => ({ venue: "Uniswap v4 ETH/USDC 0.05%", amountOut: result[0], gasEstimate: result[1], midEthUsd: v4Mid }));
+  }).then(async ({ result }) => ({ venue: "Uniswap v4 ETH/USDC 0.05%", amountOut: result[0], gasEstimate: result[1], midEthUsd: await v4Mid }));
   const v3 = mainnetClient.simulateContract({
     address: QUOTER_V3, abi: quoterV3, functionName: "quoteExactInputSingle", blockNumber: block,
     args: [{ tokenIn: sellEth ? WETH : MAINNET.usdc, tokenOut: sellEth ? MAINNET.usdc : WETH, amountIn, fee: 500, sqrtPriceLimitX96: 0n }],
-  }).then(({ result }) => ({ venue: "Uniswap v3 WETH/USDC 0.05%", amountOut: result[0], gasEstimate: result[3], midEthUsd: v3Mid }));
+  }).then(async ({ result }) => ({ venue: "Uniswap v3 WETH/USDC 0.05%", amountOut: result[0], gasEstimate: result[3], midEthUsd: await v3Mid }));
   const got = (await Promise.allSettled([v4, v3])).flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   if (got.length === 0) throw new Error("no Uniswap quote available");
   return got.reduce((a, b) => (b.amountOut > a.amountOut ? b : a));

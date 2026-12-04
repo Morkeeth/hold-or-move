@@ -2,7 +2,7 @@
 // Command line: src/cli.ts
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { encodeFunctionData, parseEventLogs, recoverTypedDataAddress, keccak256, type Hex, type Address } from "viem";
+import { encodeFunctionData, parseAbi, parseEventLogs, recoverTypedDataAddress, keccak256, type Hex, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { pub, walletFor, loadKey, posmAbi, erc20, readPosition, readSlot0, moveCalldata, poolIdOf, type Position } from "./chain.ts";
 import { SEPOLIA, EXEC_RPC } from "./config.ts";
@@ -36,6 +36,24 @@ function windowStats(w: SwapWindow) {
   };
 }
 
+/** GAS_GWEI_OVERRIDE tests the screens on a fork. It is refused on a public chain. */
+function gasOverride(): bigint | null {
+  const v = process.env.GAS_GWEI_OVERRIDE;
+  if (!v) return null;
+  const g = Number(v);
+  if (!isFinite(g) || g <= 0) throw new Error("GAS_GWEI_OVERRIDE must be a positive number");
+  if (!isFork) throw new Error("GAS_GWEI_OVERRIDE is only allowed on a local fork");
+  return BigInt(Math.round(g * 1e9));
+}
+
+/** This agent prices ETH/USDC-shaped pools: an 18-decimal ERC-20 against a 6-decimal ERC-20. */
+async function checkScope(pos: Position) {
+  const dec = parseAbi(["function decimals() view returns (uint8)"]);
+  if (pos.key.currency0 === "0x0000000000000000000000000000000000000000") throw new Error("native ETH pools are out of scope for this demo");
+  const [d0, d1] = await Promise.all([pos.key.currency0, pos.key.currency1].map((a) => pub.readContract({ address: a, abi: dec, functionName: "decimals" })));
+  if (d0 !== 18 || d1 !== 6) throw new Error(`pool tokens have ${d0}/${d1} decimals; this agent prices ETH/USDC-shaped pools (18/6)`);
+}
+
 /** A read-only look at a position, before any decision. */
 export async function peek(tokenId: bigint) {
   const pos = await readPosition(tokenId);
@@ -52,13 +70,14 @@ export async function peek(tokenId: bigint) {
 
 export async function decideFor(tokenId: bigint) {
   const pos: Position = await readPosition(tokenId);
+  await checkScope(pos);
   const slot = await readSlot0(pos.key);
   const tick = slot.tick; // integer tick: decides "in range", as v4 does
   const t = 2 * Math.log(Number(slot.sqrtPriceX96) / 2 ** 96) / Math.log(1.0001); // exact price for amounts
   const [main, w] = await Promise.all([snapshot(), fetchWindow(1)]);
   const { ethUsd } = main;
   // GAS_GWEI_OVERRIDE is for testing screens only. Every receipt made with it says so.
-  const override = process.env.GAS_GWEI_OVERRIDE ? BigInt(Math.round(Number(process.env.GAS_GWEI_OVERRIDE) * 1e9)) : null;
+  const override = gasOverride();
   const gasPrice = override ?? main.gasPrice;
 
   // The position today, at the execution pool's price.
@@ -74,7 +93,6 @@ export async function decideFor(tokenId: bigint) {
 
   // Projected fees on the replayed mainnet path, same path for both ranges.
   const hold = replayNeutral(w, valueUsd, pos.tl, pos.tu, t);
-  const move = replayNeutral(w, valueUsd, ntl, ntu, t);
 
   // The swap a real LP needs to fit the new range, sized to this position, quoted on mainnet.
   const [u0, u1] = amountsFor(1, ntl, ntu, t);
@@ -94,6 +112,7 @@ export async function decideFor(tokenId: bigint) {
 
   // The move itself, built and gas-estimated against the real PositionManager on the execution chain.
   const valueAfter = valueUsd - swap.costUsd;
+  const move = replayNeutral(w, valueAfter, ntl, ntu, t); // the liquidity actually minted, after the swap
   const newL = liquidityForUsd(valueAfter, ntl, ntu, t);
   const [n0, n1] = amountsFor(newL, ntl, ntu, t);
   const plan = {
@@ -196,7 +215,8 @@ export async function execute(id: string) {
   // Cost cap: re-price gas now and refuse above the signed limit.
   const fresh = await snapshot();
   const gasNow = await pub.estimateGas({ account: wallet.account, to: SEPOLIA.positionManager, data });
-  const gp = process.env.GAS_GWEI_OVERRIDE ? Number(process.env.GAS_GWEI_OVERRIDE) * 1e9 : Number(fresh.gasPrice);
+  const ov = gasOverride();
+  const gp = ov !== null ? Number(ov) : Number(fresh.gasPrice);
   const costNow = r.swap.costUsd + ((Number(gasNow) + Number(r.gas.swapUnits)) * gp / 1e18) * fresh.ethUsd;
   if (costNow * 100 > p.maxCostCents) throw new Error(`cost now ${costNow.toFixed(2)} is above the signed limit`);
 
@@ -204,6 +224,7 @@ export async function execute(id: string) {
   const bal = () => Promise.all(tokens.map((a) => pub.readContract({ address: a, abi: erc20, functionName: "balanceOf", args: [wallet.account.address] })));
   const before = await bal();
   const hash = await wallet.sendTransaction({ to: SEPOLIA.positionManager, data });
+  r.status = "SUBMITTED"; r.execution = { tx: hash, sentAt: new Date().toISOString() }; save(r); // a timeout below must not lose the hash
   const rc = await pub.waitForTransactionReceipt({ hash, timeout: 300_000 });
   if (rc.status !== "success") { r.status = "REVERTED"; r.execution = { tx: hash }; save(r); throw new Error(`move reverted: ${hash}`); }
 

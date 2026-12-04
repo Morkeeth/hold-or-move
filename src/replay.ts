@@ -88,11 +88,11 @@ async function protocolFeeAt(_block: number): Promise<number> {
   return Number(BigInt("0x" + out.slice(2 + 64 * 2, 2 + 64 * 3)));
 }
 
-/** The LP's share of a swap's fee rate. v4 charges protocolFee first, then lpFee on the rest:
- *  swapFee = pf + lp - pf*lp/1e6, so lp = (swapFee - pf) / (1 - pf/1e6). Returns a fraction of input. */
+/** The LP's share of a swap's fee, as a fraction of the input. v4 takes fee = input * swapFee and gives
+ *  input * protocolFee of it to the protocol, so LPs keep (swapFee - protocolFee) / 1e6. */
 export function lpFeeRate(swapFeePips: number, packedProtocolFee: number, zeroForOne: boolean): number {
   const pf = zeroForOne ? packedProtocolFee & 0xfff : (packedProtocolFee >> 12) & 0xfff;
-  return ((swapFeePips - pf) / (1 - pf / 1e6)) / 1e6;
+  return (swapFeePips - pf) / 1e6;
 }
 
 export type ReplayResult = {

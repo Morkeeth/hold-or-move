@@ -32,10 +32,21 @@ createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     if (url.pathname === "/api/state") return send(200, { live: true, deployment: positions(), receipts: receipts() });
     if (req.method === "POST" && url.pathname.startsWith("/api/")) {
+      // Only this app's own page may ask the agent to act: same host, same origin, JSON body.
+      const host = req.headers.host ?? "", origin = req.headers.origin ?? "";
+      const allowed = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
+      if (!allowed.includes(host) || !allowed.some((h) => origin === `http://${h}`) || !(req.headers["content-type"] ?? "").startsWith("application/json"))
+        return send(403, { error: "refused" });
       if (busy) return send(409, { error: "The agent is already working." });
       busy = true;
       try {
-        const body = JSON.parse((await new Promise<string>((ok) => { let s = ""; req.on("data", (c) => (s += c)); req.on("end", () => ok(s)); })) || "{}");
+        const body = JSON.parse((await new Promise<string>((ok, bad) => {
+          let s = "";
+          const timer = setTimeout(() => bad(new Error("request body timed out")), 5000);
+          req.on("data", (c) => { s += c; if (s.length > 4096) { clearTimeout(timer); bad(new Error("request body too large")); req.destroy(); } });
+          req.on("end", () => { clearTimeout(timer); ok(s); });
+          req.on("error", (e) => { clearTimeout(timer); bad(e); });
+        })) || "{}");
         const step = url.pathname.slice(5);
         if (step === "decide" && !/^\d{1,12}$/.test(String(body.tokenId))) return send(400, { error: "bad tokenId" });
         const out =

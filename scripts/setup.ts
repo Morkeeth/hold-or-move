@@ -2,7 +2,7 @@
 // one v4 pool at today's mainnet ETH/USDC price, and the LP's two starting positions.
 // Usage: tsx scripts/setup.ts            (EXEC_RPC decides the chain; on anvil it funds the wallet itself)
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { encodeAbiParameters, pad, toHex, type Address, type Hex } from "viem";
+import { encodeAbiParameters, pad, toHex, parseEventLogs, type Address, type Hex } from "viem";
 import {
   pub, walletFor, erc20, permit2Abi, poolManagerAbi, posmAbi, poolKeyOf, readSlot0,
   mintCalldata, deadline, create2Address, maxUint160, maxUint256,
@@ -75,12 +75,13 @@ log("inventory minted and approved");
 async function mintPosition(label: string, usd: number, tl: number, tu: number) {
   const L = liquidityForUsd(usd, tl, tu, tick);
   const [a0, a1] = amountsFor(L, tl, tu, tick);
-  const id = await pub.readContract({ address: SEPOLIA.positionManager, abi: posmAbi, functionName: "nextTokenId" });
   const data = encodeFunctionData({
     abi: posmAbi, functionName: "modifyLiquidities",
     args: [mintCalldata(key, tl, tu, BigInt(Math.floor(L)), BigInt(Math.ceil(a0 * 1.02)) + 1n, BigInt(Math.ceil(a1 * 1.02)) + 1n, me), deadline()],
   });
   const r = await send(SEPOLIA.positionManager, data);
+  // The token id comes from the mint's own Transfer log, not a guess made before sending.
+  const id = parseEventLogs({ abi: posmAbi, logs: r.logs, eventName: "Transfer" }).find((l) => l.args.from === "0x0000000000000000000000000000000000000000" && l.args.to === me)!.args.id;
   log(`position ${label} #${id}: $${usd} in [${tl}, ${tu}]  tx ${r.transactionHash}`);
   return { label, tokenId: id.toString(), usd, tl, tu, tx: r.transactionHash };
 }

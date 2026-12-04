@@ -1,0 +1,144 @@
+{
+  "id": "2026-12-04T23-11-13-42940",
+  "createdAt": "2026-12-04T23:11:13.745Z",
+  "status": "MINED",
+  "chain": {
+    "name": "Sepolia fork (anvil)",
+    "id": 11155111,
+    "fork": true,
+    "explorer": "https://sepolia.etherscan.io"
+  },
+  "policy": {
+    "owner": "0x2E0000a9e4F78810C3208837518CAcbD55897aE5",
+    "minNetUsd": 5,
+    "horizonHours": 24
+  },
+  "position": {
+    "tokenId": "42940",
+    "owner": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
+    "poolId": "0xb1d9e851143bd2d903c7fe7137d54d4eb2f3374881d41e3d9285e487e53aaf30",
+    "tickLower": -203900,
+    "tickUpper": -202900,
+    "lowUsd": 1396.94,
+    "highUsd": 1543.85,
+    "valueUsd": 20000.75,
+    "inRange": false,
+    "eth": 15.65581690056699,
+    "usdc": 0
+  },
+  "market": {
+    "source": "Uniswap v4 ETH/USDC 0.05%, Ethereum mainnet",
+    "ethUsd": 1277.53,
+    "mainnetTick": -204794,
+    "mainnetBlock": "26559995",
+    "execTick": -204794,
+    "execUsd": 1277.48,
+    "gasGwei": 2,
+    "window": {
+      "fromBlock": 26552400,
+      "toBlock": 26559600,
+      "swaps": 3198,
+      "volumeUsd": 3526954,
+      "startUsd": 1640.79,
+      "endUsd": 1504.83,
+      "fetchedAt": "2026-12-04T22:03:02.911Z"
+    }
+  },
+  "hold": {
+    "feesUsd": 0,
+    "inRangeShare": 0,
+    "ifTrendRepeats": 0,
+    "ifTrendReverses": 0
+  },
+  "move": {
+    "tickLower": -205300,
+    "tickUpper": -204300,
+    "lowUsd": 1214.45,
+    "highUsd": 1342.17,
+    "feesUsd": 78.56,
+    "inRangeShare": 0.55482212340189,
+    "ifTrendRepeats": 80.72,
+    "ifTrendReverses": 76.4
+  },
+  "swap": {
+    "sell": "ETH",
+    "amountIn": 7.926506313981605,
+    "receive": 10124.16654,
+    "inUsd": 10136.86,
+    "outUsd": 10124.17,
+    "costUsd": 12.69,
+    "venue": "Uniswap v3 WETH/USDC 0.05%",
+    "quotedAtBlock": "26559995",
+    "quotedOn": "Ethereum mainnet quoter, eth_call (not executed)",
+    "executed": false
+  },
+  "gas": {
+    "source": "set by hand for testing",
+    "estimated": true,
+    "moveUnits": "359124",
+    "swapUnits": "124571",
+    "gwei": 2,
+    "usd": 1.24,
+    "estimatedOn": "Sepolia fork"
+  },
+  "decision": {
+    "verdict": "MOVE",
+    "gainUsd": 78.56,
+    "costUsd": 13.93,
+    "netUsd": 64.63,
+    "paybackHours": 4.26,
+    "reason": "Moving earns $78.56 more over 24h and costs $13.93. Net $64.63 clears your floor of $5.00."
+  },
+  "plan": {
+    "tokenId": "42940",
+    "tickLower": -205300,
+    "tickUpper": -204300,
+    "liquidity": "11314112893208782",
+    "min0": "15499258731561318400",
+    "min1": "0",
+    "max0": "7801649130430607361",
+    "max1": "10221111100",
+    "oldLiquidity": "11998533060297052",
+    "recipient": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
+    "maxCostCents": 2090,
+    "deadline": 1796429471,
+    "calldataHash": "0xd0a5cc4adfdacdd326fca43c62fbaa47e43d586694fe85a618eec24c54fbf22f",
+    "inventory": {
+      "note": "On Sepolia the LP wallet's own tokens stand in for the swap. The wallet tops up what the burn does not return.",
+      "needEth": 0,
+      "needUsdc": 10119.9119789757
+    }
+  },
+  "approval": {
+    "signer": "0x2E0000a9e4F78810C3208837518CAcbD55897aE5",
+    "signature": "0x901a1ce3c7b8fcbdc45c53d62104e3df3e45fadc2c3baf2bc9272a19bd4bd9645ef2b94f1e5301b03d2014e28326c80413584a4c3086a8947172a4b5f7b984281c",
+    "at": "2026-12-04T23:11:17.418Z"
+  },
+  "execution": {
+    "tx": "0xe1d4f793e3f97ce07442cc4278765ad1179f95bf3b8421a6a74f562e327aa0d3",
+    "block": "12272392",
+    "gasUsed": "323777",
+    "gasPaidSepoliaEth": 0.000323777052451874,
+    "walletDelta": {
+      "eth": 7.93913622637899,
+      "usdc": -10109.792068
+    },
+    "costCheckUsd": 13.93,
+    "newTokenId": "42942",
+    "newTickLower": -205300,
+    "newTickUpper": -204300,
+    "newLiquidity": "11314112893208782",
+    "oldBurned": true,
+    "minedAt": "2026-12-04T23:11:17.848Z"
+  },
+  "reconcile": {
+    "gasUnitsQuoted": "359124",
+    "gasUnitsMined": "323777",
+    "liquidityPlanned": "11314112893208782",
+    "liquidityMined": "11314112893208782",
+    "rangeMatches": true,
+    "costQuotedUsd": 13.93,
+    "costMinedUsd": 13.84,
+    "note": "Mined cost = gas the move actually used plus the quoted swap gas, both at the quote's mainnet gas price, plus the quoted swap cost. The swap is priced on mainnet, not executed on Sepolia."
+  }
+}

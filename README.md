@@ -64,7 +64,7 @@ Tests: `npm test`.
 
 - [Mandate](https://github.com/LikemDzokoto/mandate) grades a curator's move against doing nothing, after the move, inside its own hook vault.
 - [LPlens](https://github.com/JeanBaptisteDurand/Open_Agent_2026) diagnoses a position and previews a migration, but does not execute it.
-- [ALMA](https://github.com/yanisepfl/alma) re-ranges a position, and [Moai](https://github.com/0xpochita/moai) moves it into a vault, once it leaves its range. Neither weighs the move's cost first.
+- [ALMA](https://github.com/yanisepfl/alma) re-ranges a position once it leaves its range, and [Moai](https://github.com/0xpochita/moai) moves it into a vault. Neither projects the fees a move adds and sets them against the move's full cost, swap included.
 
 This agent prices the move before it happens, nets out gas and a size-true swap quote, and often decides to hold. After a move it reconciles the quoted cost against the mined cost.
 

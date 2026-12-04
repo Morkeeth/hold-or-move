@@ -1,0 +1,93 @@
+{
+  "id": "2026-12-04T23-16-52-42941",
+  "createdAt": "2026-12-04T23:16:52.838Z",
+  "status": "HOLD",
+  "chain": {
+    "name": "Sepolia fork (anvil)",
+    "id": 11155111,
+    "fork": true,
+    "explorer": "https://sepolia.etherscan.io"
+  },
+  "policy": {
+    "owner": "0x2E0000a9e4F78810C3208837518CAcbD55897aE5",
+    "minNetUsd": 5,
+    "horizonHours": 24
+  },
+  "position": {
+    "tokenId": "42941",
+    "owner": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
+    "poolId": "0x53db464fcafaccfd91e8d676c78fa894f0599621fb6871955289fea61771a0ab",
+    "tickLower": -205340,
+    "tickUpper": -204340,
+    "lowUsd": 1209.6,
+    "highUsd": 1336.81,
+    "valueUsd": 5000,
+    "inRange": false,
+    "eth": 0,
+    "usdc": 4999.999999999999
+  },
+  "market": {
+    "source": "Uniswap v4 ETH/USDC 0.05%, Ethereum mainnet",
+    "ethUsd": 1338.85,
+    "mainnetTick": -204325,
+    "mainnetBlock": "26560024",
+    "execTick": -204325,
+    "execUsd": 1338.82,
+    "gasGwei": 270.892064494,
+    "window": {
+      "fromBlock": 26552400,
+      "toBlock": 26559600,
+      "swaps": 3198,
+      "volumeUsd": 3526954,
+      "startUsd": 1640.79,
+      "endUsd": 1504.83,
+      "fetchedAt": "2026-12-04T22:03:02.911Z"
+    }
+  },
+  "hold": {
+    "feesUsd": 29.59,
+    "inRangeShare": 0.488118399110617,
+    "ifTrendRepeats": 58.9,
+    "ifTrendReverses": 0.29
+  },
+  "move": {
+    "tickLower": -204830,
+    "tickUpper": -203830,
+    "lowUsd": 1272.89,
+    "highUsd": 1406.75,
+    "feesUsd": 21.86,
+    "inRangeShare": 0.5539188438021123,
+    "ifTrendRepeats": 22.34,
+    "ifTrendReverses": 21.38
+  },
+  "swap": {
+    "sell": "USDC",
+    "amountIn": 2474.299322,
+    "receive": 1.8632788688409307,
+    "inUsd": 2474.3,
+    "outUsd": 2472.63,
+    "costUsd": 1.67,
+    "venue": "Uniswap v3 WETH/USDC 0.05%",
+    "quotedAtBlock": "26560024",
+    "quotedOn": "Ethereum mainnet quoter, eth_call (not executed)",
+    "executed": false
+  },
+  "gas": {
+    "source": "mainnet, live",
+    "estimated": true,
+    "moveUnits": "359001",
+    "swapUnits": "95941",
+    "gwei": 270.892064494,
+    "usd": 165,
+    "estimatedOn": "Sepolia fork"
+  },
+  "decision": {
+    "verdict": "HOLD",
+    "gainUsd": -7.73,
+    "costUsd": 166.67,
+    "netUsd": -174.4,
+    "paybackHours": null,
+    "reason": "Your current range earns $29.59, more than the new one would ($21.86). Moving only adds cost."
+  },
+  "plan": null
+}

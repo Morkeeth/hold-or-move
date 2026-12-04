@@ -73,7 +73,7 @@ test("decodes signed v4 Swap data", () => {
 test("LP fee excludes the protocol's cut (mainnet pool: 625 pips charged, 125 to protocol)", async () => {
   const { lpFeeRate } = await import("../src/replay.ts");
   const packed = (125 << 12) | 125;
-  assert.ok(Math.abs(lpFeeRate(625, packed, true) - 0.0005) < 1e-6);
+  assert.equal(lpFeeRate(625, packed, true), 0.0005);
   assert.ok(Math.abs(lpFeeRate(500, 0, false) - 0.0005) < 1e-12);
 });
 

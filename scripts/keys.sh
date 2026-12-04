@@ -5,7 +5,10 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p secrets && chmod 700 secrets
 for who in agent owner; do
-  [ -f "secrets/$who.json" ] || { cast wallet new --json > "secrets/$who.json"; chmod 600 "secrets/$who.json"; }
+  if [ ! -s "secrets/$who.json" ]; then
+    cast wallet new --json > "secrets/$who.json.tmp" && chmod 600 "secrets/$who.json.tmp"
+    node -e "require('./secrets/$who.json.tmp')[0].private_key" && mv "secrets/$who.json.tmp" "secrets/$who.json"
+  fi
 done
 OWNER=$(node -e "console.log(require('./secrets/owner.json')[0].address)")
 node -e "const f='policy.json',fs=require('fs'),p=JSON.parse(fs.readFileSync(f));p.owner='$OWNER';fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"

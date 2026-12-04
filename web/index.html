@@ -143,9 +143,11 @@ async function pick(id) {
   render();
 }
 
-function rail(r, { showNext = false, range = null } = {}) {
+function rail(r, { showNext: wantNext = false, range = null } = {}) {
+  let showNext = wantNext;
   const now = range ?? { lo: r.position.lowUsd, hi: r.position.highUsd };
-  const next = { lo: r.move.lowUsd, hi: r.move.highUsd };
+  const next = showNext && r.move ? { lo: r.move.lowUsd, hi: r.move.highUsd } : null;
+  showNext = !!next;
   const p = r.market.execUsd;
   const vals = [now.lo, now.hi, p].concat(showNext ? [next.lo, next.hi] : []);
   const min = Math.min(...vals), max = Math.max(...vals), pad = (max - min) * 0.12;
@@ -168,7 +170,8 @@ function history(id) {
   return `<p class="meta">Checks</p><ul class="history">${rows.map((r) => {
     const move = r.decision.verdict === "MOVE";
     const t = new Date(r.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return `<li><span class="t num">${t}</span><span class="${move ? "m" : ""}">${move ? "Move" : "Hold"}</span><span class="g num">gas ${Math.round(r.gas.gwei)} gwei</span><span class="num">${move ? signed(r.decision.netUsd) : usd(-r.decision.netUsd) + " kept"}</span></li>`;
+    const n = r.decision.netUsd;
+    return `<li><span class="t num">${t}</span><span class="${move ? "m" : ""}">${move ? "Move" : "Hold"}</span><span class="g num">gas ${Math.round(r.gas.gwei)} gwei</span><span class="num">${move || n >= 0 ? signed(n) : usd(-n) + " kept"}</span></li>`;
   }).join("")}</ul>`;
 }
 
@@ -202,8 +205,8 @@ const screens = {
     const w = (v) => Math.max(0.5, (Math.max(0, v) / m) * 100);
     return `<p class="meta">Position #${r.position.tokenId} · next 24 hours</p>
       <p class="verdict ${move ? "move" : ""}">${move ? "Move" : "Hold"}</p>
-      <p class="big num">${move ? signed(d.netUsd) : usd(-d.netUsd)}</p>
-      <p class="under">${move ? "more than holding, after every cost" : "kept by not moving"}</p>
+      <p class="big num">${move || d.netUsd >= 0 ? signed(d.netUsd) : usd(-d.netUsd)}</p>
+      <p class="under">${move ? "more than holding, after every cost" : d.netUsd >= 0 ? `below your minimum of ${usd(r.policy.minNetUsd)}` : "kept by not moving"}</p>
       <p class="reason">${esc(d.reason)}</p>
       <div class="scale">
         <span class="k">Hold earns</span><div class="bar cost" style="width:${w(r.hold.feesUsd)}%"></div><span class="v num">${usd(r.hold.feesUsd)}</span>
@@ -236,11 +239,11 @@ const screens = {
     const e = r.execution, c = r.reconcile;
     const range = { lo: usdAtTick(e.newTickLower), hi: usdAtTick(e.newTickUpper) };
     return `<p class="meta">Mined · block ${Number(e.block).toLocaleString()} · ${esc(r.chain.name)}</p>
-      <h1>Moved. Position #${e.newTokenId} earns again.</h1>
+      <h1>Moved to ${price(range.lo)} – ${price(range.hi)}.</h1>
       ${rail(r, { range })}
       <dl>
         <dt>Cost, quoted</dt><dd class="num">${usd(c.costQuotedUsd)}</dd>
-        <dt>Cost, mined</dt><dd class="num">${usd(c.costMinedUsd)}</dd>
+        <dt>Cost, with mined gas</dt><dd class="num">${usd(c.costMinedUsd)}</dd>
         <dt>Gas, quoted</dt><dd class="num">${Number(c.gasUnitsQuoted).toLocaleString()}</dd>
         <dt>Gas, mined</dt><dd class="num">${Number(c.gasUnitsMined).toLocaleString()}</dd>
         <dt>Range as signed</dt><dd>${c.rangeMatches ? "yes" : "no"}</dd>
