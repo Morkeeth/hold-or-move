@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { extname, join } from "node:path";
-import { decideFor, approve, execute, load } from "./agent.ts";
+import { decideFor, approve, execute, peek } from "./agent.ts";
 import { EXEC_RPC } from "./config.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -37,6 +37,7 @@ createServer(async (req, res) => {
       try {
         const body = JSON.parse((await new Promise<string>((ok) => { let s = ""; req.on("data", (c) => (s += c)); req.on("end", () => ok(s)); })) || "{}");
         const step = url.pathname.slice(5);
+        if (step === "decide" && !/^\d{1,12}$/.test(String(body.tokenId))) return send(400, { error: "bad tokenId" });
         const out =
           step === "decide" ? await decideFor(BigInt(body.tokenId)) :
           step === "approve" ? await approve(body.id) :
@@ -44,11 +45,15 @@ createServer(async (req, res) => {
         return out ? send(200, out) : send(404, { error: "unknown step" });
       } finally { busy = false; }
     }
-    if (url.pathname === "/api/receipt") return send(200, load(url.searchParams.get("id")!));
+    if (url.pathname === "/api/position") {
+      const id = url.searchParams.get("tokenId") ?? "";
+      if (!/^\d{1,12}$/.test(id)) return send(400, { error: "bad tokenId" });
+      return send(200, await peek(BigInt(id)));
+    }
     const path = join(ROOT, "web", url.pathname === "/" ? "index.html" : url.pathname);
-    if (!path.startsWith(join(ROOT, "web")) || !existsSync(path)) return send(404, "not found", "text/plain");
+    if (!path.startsWith(join(ROOT, "web") + "/") || !existsSync(path)) return send(404, "not found", "text/plain");
     return send(200, readFileSync(path), types[extname(path)] ?? "application/octet-stream");
   } catch (e: any) {
     return send(500, { error: String(e?.shortMessage ?? e?.message ?? e) });
   }
-}).listen(PORT, () => console.log(`http://localhost:${PORT}  (${isFork ? "Sepolia fork" : "Sepolia"})`));
+}).listen(PORT, "127.0.0.1", () => console.log(`http://localhost:${PORT}  (${isFork ? "Sepolia fork" : "Sepolia"}), this machine only`));

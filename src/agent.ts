@@ -36,13 +36,30 @@ function windowStats(w: SwapWindow) {
   };
 }
 
+/** A read-only look at a position, before any decision. */
+export async function peek(tokenId: bigint) {
+  const pos = await readPosition(tokenId);
+  const slot = await readSlot0(pos.key);
+  const t = 2 * Math.log(Number(slot.sqrtPriceX96) / 2 ** 96) / Math.log(1.0001);
+  const [h0, h1] = amountsFor(Number(pos.liquidity), pos.tl, pos.tu, t);
+  return {
+    peek: true,
+    position: { tokenId: tokenId.toString(), tickLower: pos.tl, tickUpper: pos.tu, lowUsd: r2(ethUsdAt(pos.tl)), highUsd: r2(ethUsdAt(pos.tu)),
+      valueUsd: r2(usdOf(h0, h1, t)), inRange: slot.tick >= pos.tl && slot.tick < pos.tu, eth: h0 / 1e18, usdc: h1 / 1e6, liquidity: pos.liquidity.toString() },
+    market: { execUsd: r2(ethUsdAt(t)) },
+  };
+}
+
 export async function decideFor(tokenId: bigint) {
   const pos: Position = await readPosition(tokenId);
   const slot = await readSlot0(pos.key);
   const tick = slot.tick; // integer tick: decides "in range", as v4 does
   const t = 2 * Math.log(Number(slot.sqrtPriceX96) / 2 ** 96) / Math.log(1.0001); // exact price for amounts
   const [main, w] = await Promise.all([snapshot(), fetchWindow(1)]);
-  const { ethUsd, gasPrice } = main;
+  const { ethUsd } = main;
+  // GAS_GWEI_OVERRIDE is for testing screens only. Every receipt made with it says so.
+  const override = process.env.GAS_GWEI_OVERRIDE ? BigInt(Math.round(Number(process.env.GAS_GWEI_OVERRIDE) * 1e9)) : null;
+  const gasPrice = override ?? main.gasPrice;
 
   // The position today, at the execution pool's price.
   const L = Number(pos.liquidity);
@@ -111,7 +128,7 @@ export async function decideFor(tokenId: bigint) {
     hold: { feesUsd: r2(hold.feesUsd), inRangeShare: hold.inRangeShare, ifTrendRepeats: r2(hold.up), ifTrendReverses: r2(hold.down) },
     move: { tickLower: ntl, tickUpper: ntu, lowUsd: r2(ethUsdAt(ntl)), highUsd: r2(ethUsdAt(ntu)), feesUsd: r2(move.feesUsd), inRangeShare: move.inRangeShare, ifTrendRepeats: r2(move.up), ifTrendReverses: r2(move.down) },
     swap: { sell: sellEth ? "ETH" : "USDC", amountIn: sellEth ? Number(swap.amountIn) / 1e18 : Number(swap.amountIn) / 1e6, receive: sellEth ? Number(swap.amountOut) / 1e6 : Number(swap.amountOut) / 1e18, inUsd: r2(swap.inUsd), outUsd: r2(swap.outUsd), costUsd: r2(swap.costUsd), venue: swap.venue, quotedAtBlock: main.block.toString(), quotedOn: "Ethereum mainnet quoter, eth_call (not executed)", executed: false },
-    gas: { estimated: gasEstimated, moveUnits: moveGas.toString(), swapUnits: swap.gasUnits.toString(), gwei: Number(gasPrice) / 1e9, usd: r2(gasUsd), estimatedOn: isFork ? "Sepolia fork" : "Sepolia" },
+    gas: { source: override ? "set by hand for testing" : "mainnet, live", estimated: gasEstimated, moveUnits: moveGas.toString(), swapUnits: swap.gasUnits.toString(), gwei: Number(gasPrice) / 1e9, usd: r2(gasUsd), estimatedOn: isFork ? "Sepolia fork" : "Sepolia" },
     decision: { ...d, gainUsd: r2(d.gainUsd), costUsd: r2(d.costUsd), netUsd: r2(d.netUsd), paybackHours: d.paybackHours === null ? null : r2(d.paybackHours) },
     plan: d.verdict === "MOVE" ? {
       ...plan, oldLiquidity: pos.liquidity.toString(), recipient: lp,
@@ -134,7 +151,10 @@ export function save(r: any) {
   if (!existsSync(RECEIPTS)) mkdirSync(RECEIPTS, { recursive: true });
   writeFileSync(`${RECEIPTS}${r.id}.json`, json(r));
 }
-export const load = (id: string) => JSON.parse(readFileSync(`${RECEIPTS}${id}.json`, "utf8"));
+export function load(id: string) {
+  if (!/^[0-9A-Za-z-]{1,64}$/.test(id)) throw new Error("bad receipt id");
+  return JSON.parse(readFileSync(`${RECEIPTS}${id}.json`, "utf8"));
+}
 
 const moveMessage = (plan: any) => ({
   tokenId: BigInt(plan.tokenId), tickLower: plan.tickLower, tickUpper: plan.tickUpper,
@@ -176,7 +196,8 @@ export async function execute(id: string) {
   // Cost cap: re-price gas now and refuse above the signed limit.
   const fresh = await snapshot();
   const gasNow = await pub.estimateGas({ account: wallet.account, to: SEPOLIA.positionManager, data });
-  const costNow = r.swap.costUsd + ((Number(gasNow) + Number(r.gas.swapUnits)) * Number(fresh.gasPrice) / 1e18) * fresh.ethUsd;
+  const gp = process.env.GAS_GWEI_OVERRIDE ? Number(process.env.GAS_GWEI_OVERRIDE) * 1e9 : Number(fresh.gasPrice);
+  const costNow = r.swap.costUsd + ((Number(gasNow) + Number(r.gas.swapUnits)) * gp / 1e18) * fresh.ethUsd;
   if (costNow * 100 > p.maxCostCents) throw new Error(`cost now ${costNow.toFixed(2)} is above the signed limit`);
 
   const tokens = [pos.key.currency0, pos.key.currency1];

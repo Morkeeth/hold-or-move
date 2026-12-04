@@ -1,0 +1,88 @@
+{
+  "id": "2026-12-04T23-01-24-42941",
+  "createdAt": "2026-12-04T23:01:24.711Z",
+  "status": "HOLD",
+  "chain": {
+    "name": "Sepolia fork (anvil)",
+    "id": 11155111,
+    "fork": true,
+    "explorer": "https://sepolia.etherscan.io"
+  },
+  "policy": {
+    "owner": "0x2E0000a9e4F78810C3208837518CAcbD55897aE5",
+    "minNetUsd": 5,
+    "horizonHours": 24
+  },
+  "position": {
+    "tokenId": "42941",
+    "owner": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
+    "poolId": "0xd491c5dec587c0a5c2627bf4fa7ec5081130e2d9a439b5f0d2d7f1c06460bed7",
+    "tickLower": -205230,
+    "tickUpper": -204230,
+    "lowUsd": 1222.98,
+    "highUsd": 1351.6,
+    "valueUsd": 5000,
+    "inRange": false,
+    "eth": 0,
+    "usdc": 4999.999999999999
+  },
+  "market": {
+    "source": "Uniswap v4 ETH/USDC 0.05%, Ethereum mainnet",
+    "ethUsd": 1353.4,
+    "mainnetTick": -204217,
+    "mainnetBlock": "26559946",
+    "execTick": -204217,
+    "execUsd": 1353.36,
+    "gasGwei": 142.798785149,
+    "window": {
+      "fromBlock": 26552400,
+      "toBlock": 26559600,
+      "swaps": 3198,
+      "volumeUsd": 3526954,
+      "startUsd": 1640.79,
+      "endUsd": 1504.83,
+      "fetchedAt": "2026-12-04T22:03:02.911Z"
+    }
+  },
+  "hold": {
+    "feesUsd": 58.66,
+    "inRangeShare": 0.9724847137298499
+  },
+  "move": {
+    "tickLower": -204720,
+    "tickUpper": -203720,
+    "lowUsd": 1286.97,
+    "highUsd": 1422.31,
+    "feesUsd": 22.05,
+    "inRangeShare": 0.5568371317398555
+  },
+  "swap": {
+    "sell": "USDC",
+    "amountIn": 2483.669691,
+    "receive": 1.8410449353020002,
+    "inUsd": 2483.67,
+    "outUsd": 2491.66,
+    "costUsd": 0,
+    "venue": "Uniswap v3 WETH/USDC 0.05%",
+    "quotedAtBlock": "26559946",
+    "quotedOn": "Ethereum mainnet quoter, eth_call (not executed)",
+    "executed": false
+  },
+  "gas": {
+    "estimated": true,
+    "moveUnits": "359176",
+    "swapUnits": "90001",
+    "gwei": 142.798785149,
+    "usd": 86.81,
+    "estimatedOn": "Sepolia fork"
+  },
+  "decision": {
+    "verdict": "HOLD",
+    "gainUsd": -36.61,
+    "costUsd": 86.81,
+    "netUsd": -123.42,
+    "paybackHours": null,
+    "reason": "Your current range earns $58.66, more than the new one would ($22.05). Moving only adds cost."
+  },
+  "plan": null
+}

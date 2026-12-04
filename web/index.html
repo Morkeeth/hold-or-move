@@ -124,14 +124,24 @@ function positionsList() {
   const burned = new Set(state.receipts.filter((r) => r.status === "MINED").map((r) => r.position.tokenId));
   return [...ids].filter((id) => !burned.has(id) || id === view.tokenId);
 }
+function label(id) {
+  const v = latestFor(id)?.position.valueUsd ?? state.deployment?.positions?.find((p) => p.tokenId === id)?.usd;
+  return v ? usd(v, 0) : "#" + id;
+}
 function latestFor(id) { return state.receipts.find((r) => r.position.tokenId === id); }
 
 function nav() {
   $("#nav").innerHTML = positionsList().map((id) =>
-    `<button aria-current="${id === view.tokenId}" onclick="pick('${id}')">${latestFor(id) ? usd(latestFor(id).position.valueUsd, 0) : "#" + id}</button>`).join("") +
+    `<button aria-current="${id === view.tokenId}" onclick="pick('${id}')">${label(id)}</button>`).join("") +
     (state.live ? "" : `<span>recorded run</span>`);
 }
-function pick(id) { view = { tokenId: id, screen: "position", receipt: latestFor(id) ?? null, busy: "" }; render(); }
+async function pick(id) {
+  view = { tokenId: id, screen: "position", receipt: latestFor(id) ?? null, busy: "" };
+  if (state.live) { // show the position as it is now, before any decision
+    try { const r = await fetch("/api/position?tokenId=" + id); if (r.ok) view.receipt = await r.json(); } catch {}
+  }
+  render();
+}
 
 function rail(r, { showNext = false, range = null } = {}) {
   const now = range ?? { lo: r.position.lowUsd, hi: r.position.highUsd };
@@ -166,7 +176,7 @@ function sources(r) {
   const w = r.market.window;
   const gap = Math.abs(r.market.execUsd / r.market.ethUsd - 1);
   const gapNote = gap > 0.01 ? ` The test pool's price is ${(gap * 100).toFixed(1)}% away from mainnet (${price(r.market.ethUsd)}).` : "";
-  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price in both directions, so the last day's trend is not assumed to repeat. Swap: ${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}. Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei mainnet. The position lives on ${esc(r.chain.name)}.${gapNote}</p>`;
+  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price in both directions, so the last day's trend is not assumed to repeat. Swap: ${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}. Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei ${r.gas.source && r.gas.source !== "mainnet, live" ? "(set by hand for testing)" : "mainnet"}. The position lives on ${esc(r.chain.name)}.${gapNote}</p>`;
 }
 
 const screens = {
@@ -278,8 +288,9 @@ async function refresh() { if (state.live) await loadState(); }
   await loadState();
   const list = positionsList();
   const first = state.live ? list[0] : (state.deployment?.positions?.[0]?.tokenId ?? list[0]);
-  view.tokenId = first; view.receipt = latestFor(first) ?? null;
-  if (!state.live) view.receipt = recorded(first, ["AWAITING_APPROVAL", "MINED"]) ?? view.receipt;
+  if (state.live) return pick(first);
+  view.tokenId = first;
+  view.receipt = recorded(first, ["AWAITING_APPROVAL", "MINED"]) ?? latestFor(first) ?? null;
   render();
 })();
 </script>
