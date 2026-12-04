@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hold or Move</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0b0b0c; --mute: #6b6b70; --line: #e6e6e8; --ground: #ffffff; --blue: #2f6bff;
+    --dither: radial-gradient(var(--blue) 0.9px, transparent 1.15px) 0 0 / 4px 4px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--ground); color: var(--ink); font: 400 16px/1.45 Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+  .num { font-family: "Geist Mono", monospace; font-feature-settings: "tnum"; }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 22px 48px; min-height: 100dvh; display: flex; flex-direction: column; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 56px; font-size: 14px; }
+  header b { font-weight: 700; letter-spacing: -0.01em; }
+  header nav { display: flex; gap: 14px; color: var(--mute); }
+  header nav button { all: unset; cursor: pointer; }
+  header nav button[aria-current="true"] { color: var(--ink); }
+  .meta { color: var(--mute); font-size: 14px; margin-bottom: 10px; }
+  h1 { font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 36px; }
+  .verdict { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+  .verdict.move { color: var(--blue); }
+  .big { font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
+  .big.neg { color: var(--ink); }
+  .under { color: var(--mute); font-size: 14px; margin: 8px 0 36px; }
+  .reason { font-size: 17px; margin-bottom: 36px; max-width: 30em; }
+  /* the rail: your range in black, the proposed range in blue dither, today's price as a hairline */
+  .rail { position: relative; height: 74px; margin: 8px 0 40px; }
+  .rail .track { position: absolute; left: 0; right: 0; top: 30px; height: 1px; background: var(--line); }
+  .rail .band { position: absolute; top: 22px; height: 16px; border-radius: 3px; }
+  .rail .band.now { background: var(--ink); }
+  .rail .band.next { background: var(--dither); top: 42px; height: 10px; }
+  .rail .price { position: absolute; top: 10px; height: 46px; width: 1.5px; background: var(--ink); }
+  .rail .tag { position: absolute; font-size: 12px; color: var(--mute); white-space: nowrap; transform: translateX(-50%); }
+  .rail .tag.top { top: -8px; color: var(--ink); }
+  .rail .tag.bottom { top: 58px; }
+  /* gain against cost, on one scale */
+  .scale { display: grid; grid-template-columns: 96px 1fr 76px; gap: 10px 12px; align-items: center; font-size: 14px; margin-bottom: 36px; }
+  .scale .bar { height: 10px; border-radius: 2px; }
+  .scale .bar.gain { background: var(--dither); }
+  .scale .bar.cost { background: var(--ink); }
+  .scale .v { text-align: right; }
+  .scale .k { color: var(--mute); }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 12px 16px; font-size: 15px; margin-bottom: 36px; }
+  dt { color: var(--mute); }
+  dd { text-align: right; }
+  .src { font-size: 12.5px; color: var(--mute); line-height: 1.5; border-top: 1px solid var(--line); padding-top: 14px; margin-top: auto; }
+  .src a, .link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .actions { display: flex; gap: 18px; align-items: center; margin: 8px 0 40px; }
+  .go { all: unset; cursor: pointer; background: var(--ink); color: #fff; font-weight: 500; font-size: 15px; padding: 13px 20px; border-radius: 8px; transition: transform 120ms ease-out, opacity 150ms; }
+  .go.blue { background: var(--blue); }
+  .go:active { transform: scale(0.98); }
+  .go[disabled] { opacity: 0.35; pointer-events: none; }
+  .quiet { all: unset; cursor: pointer; color: var(--mute); font-size: 15px; }
+  .status { font-size: 14px; color: var(--mute); min-height: 20px; }
+  .screen { animation: in 260ms ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
+  @media (max-width: 420px) { h1 { font-size: 26px; } .big { font-size: 54px; } header { margin-bottom: 40px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <b>Hold or Move</b>
+    <nav id="nav"></nav>
+  </header>
+  <section id="screen" class="screen"></section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const usd = (x, d = 2) => (x < 0 ? "−$" : "$") + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const signed = (x) => (x >= 0 ? "+" : "") + usd(x);
+const price = (x) => "$" + Math.round(x).toLocaleString("en-US");
+const short = (h) => h.slice(0, 6) + "…" + h.slice(-4);
+const usdAtTick = (t) => Math.pow(1.0001, t) * 1e12;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let state = { live: false, receipts: [], deployment: null };
+let view = { tokenId: null, screen: "position", receipt: null, busy: "" };
+
+async function loadState() {
+  try {
+    const r = await fetch("/api/state");
+    if (!r.ok) throw 0;
+    state = await r.json();
+  } catch {
+    state = await (await fetch("demo.json")).json(); // recorded run, no wallet behind it
+    state.live = false;
+  }
+}
+
+// The recorded run plays the same steps from saved results.
+async function step(name, payload) {
+  if (state.live) {
+    const r = await fetch("/api/" + name, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    return j;
+  }
+  await new Promise((ok) => setTimeout(ok, 700));
+  if (name === "decide") return recorded(payload.tokenId, ["HOLD", "AWAITING_APPROVAL", "MINED"]);
+  if (name === "approve") return { ...recorded(payload.tokenIdOf, ["MINED"]), status: "APPROVED" };
+  if (name === "execute") return recorded(payload.tokenIdOf, ["MINED"]);
+}
+function recorded(tokenId, statuses) {
+  return state.receipts.find((r) => r.position.tokenId === String(tokenId) && statuses.includes(r.status));
+}
+
+function positionsList() {
+  const ids = new Set();
+  for (const p of state.deployment?.positions ?? []) ids.add(p.tokenId);
+  for (const r of state.receipts) if (r.execution?.newTokenId) ids.add(r.execution.newTokenId);
+  const burned = new Set(state.receipts.filter((r) => r.status === "MINED").map((r) => r.position.tokenId));
+  return [...ids].filter((id) => !burned.has(id) || id === view.tokenId);
+}
+function latestFor(id) { return state.receipts.find((r) => r.position.tokenId === id); }
+
+function nav() {
+  $("#nav").innerHTML = positionsList().map((id) =>
+    `<button aria-current="${id === view.tokenId}" onclick="pick('${id}')">#${id}</button>`).join("") +
+    (state.live ? "" : `<span>recorded run</span>`);
+}
+function pick(id) { view = { tokenId: id, screen: "position", receipt: latestFor(id) ?? null, busy: "" }; render(); }
+
+function rail(r, { showNext = false, range = null } = {}) {
+  const now = range ?? { lo: r.position.lowUsd, hi: r.position.highUsd };
+  const next = { lo: r.move.lowUsd, hi: r.move.highUsd };
+  const p = r.market.execUsd;
+  const vals = [now.lo, now.hi, p].concat(showNext ? [next.lo, next.hi] : []);
+  const min = Math.min(...vals), max = Math.max(...vals), pad = (max - min) * 0.12;
+  const x = (v) => ((v - (min - pad)) / (max - min + 2 * pad)) * 100;
+  return `<div class="rail" aria-label="Price range">
+    <div class="track"></div>
+    <div class="band now" style="left:${x(now.lo)}%;width:${x(now.hi) - x(now.lo)}%"></div>
+    ${showNext ? `<div class="band next" style="left:${x(next.lo)}%;width:${x(next.hi) - x(next.lo)}%"></div>` : ""}
+    <div class="price" style="left:${x(p)}%"></div>
+    <div class="tag top num" style="left:${x(p)}%">ETH ${price(p)}</div>
+    <div class="tag bottom num" style="left:${x(now.lo)}%">${price(now.lo)}</div>
+    <div class="tag bottom num" style="left:${x(now.hi)}%">${price(now.hi)}</div>
+  </div>`;
+}
+
+function sources(r) {
+  const w = r.market.window;
+  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price. Swap: ${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}. Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei mainnet. The position lives on ${esc(r.chain.name)}.</p>`;
+}
+
+const screens = {
+  position(r) {
+    const p = r.position;
+    const where = p.inRange ? `In range at ETH ${price(r.market.execUsd)}.` :
+      r.market.execUsd < p.lowUsd ? `ETH fell below your range.` : `ETH rose above your range.`;
+    const holds = p.eth > 0 && p.usdc > 0 ? "ETH and USDC" : p.eth > 0 ? "all ETH" : "all USDC";
+    return `<p class="meta">ETH / USDC · Uniswap v4 · position #${p.tokenId}</p>
+      <h1>${where}</h1>
+      ${rail(r)}
+      <dl>
+        <dt>Value</dt><dd class="num">${usd(p.valueUsd, 0)}</dd>
+        <dt>Holds</dt><dd>${holds}</dd>
+        <dt>Earning fees now</dt><dd>${p.inRange ? "yes" : "no"}</dd>
+      </dl>
+      <div class="actions"><button class="go" onclick="doDecide()" ${view.busy ? "disabled" : ""}>Should I move it?</button><span class="status">${esc(view.busy)}</span></div>
+      ${sources(r)}`;
+  },
+  decision(r) {
+    const d = r.decision, move = d.verdict === "MOVE";
+    const m = Math.max(r.hold.feesUsd, r.move.feesUsd, d.costUsd, 1);
+    const w = (v) => Math.max(0.5, (Math.max(0, v) / m) * 100);
+    return `<p class="meta">Position #${r.position.tokenId} · next 24 hours</p>
+      <p class="verdict ${move ? "move" : ""}">${move ? "Move" : "Hold"}</p>
+      <p class="big num">${signed(d.netUsd)}</p>
+      <p class="under">${move ? "more than holding, after every cost" : "what moving would cost you, net"}</p>
+      <p class="reason">${esc(d.reason)}</p>
+      <div class="scale">
+        <span class="k">Hold earns</span><div class="bar cost" style="width:${w(r.hold.feesUsd)}%"></div><span class="v num">${usd(r.hold.feesUsd)}</span>
+        <span class="k">Move earns</span><div class="bar gain" style="width:${w(r.move.feesUsd)}%"></div><span class="v num">${usd(r.move.feesUsd)}</span>
+        <span class="k">Move costs</span><div class="bar cost" style="width:${w(d.costUsd)}%;opacity:.35"></div><span class="v num">${usd(d.costUsd)}</span>
+      </div>
+      ${rail(r, { showNext: true })}
+      <div class="actions">${move
+        ? `<button class="go" onclick="go('approve')">Review the move</button>`
+        : `<button class="go" onclick="pick('${r.position.tokenId}')">Keep holding</button>`}
+        <button class="quiet" onclick="go('position')">Back</button></div>
+      ${sources(r)}`;
+  },
+  approve(r) {
+    const p = r.plan, ex = new Date(p.deadline * 1000);
+    return `<p class="meta">Owner approval · position #${r.position.tokenId}</p>
+      <h1>Move ${usd(r.position.valueUsd, 0)} to ${price(r.move.lowUsd)} – ${price(r.move.highUsd)}?</h1>
+      <dl>
+        <dt>Closes</dt><dd>position #${r.position.tokenId}</dd>
+        <dt>Opens</dt><dd>same width, centred on ${price(r.market.execUsd)}</dd>
+        <dt>Expected cost</dt><dd class="num">${usd(r.decision.costUsd)}</dd>
+        <dt>Signed limit</dt><dd class="num">${usd(p.maxCostCents / 100)}</dd>
+        <dt>Valid until</dt><dd class="num">${ex.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</dd>
+      </dl>
+      <div class="actions"><button class="go blue" onclick="doApprove()" ${view.busy ? "disabled" : ""}>Approve</button>
+        <button class="quiet" onclick="go('decision')">Not now</button><span class="status">${esc(view.busy)}</span></div>
+      <p class="src">You sign this exact move. The agent cannot change the range, the size or the limit, and it refuses to send after the time above. One transaction to the Uniswap v4 PositionManager closes the old range and opens the new one.</p>`;
+  },
+  mined(r) {
+    const e = r.execution, c = r.reconcile;
+    const range = { lo: usdAtTick(e.newTickLower), hi: usdAtTick(e.newTickUpper) };
+    return `<p class="meta">Mined · block ${Number(e.block).toLocaleString()} · ${esc(r.chain.name)}</p>
+      <h1>Moved. Position #${e.newTokenId} earns again.</h1>
+      ${rail(r, { range })}
+      <dl>
+        <dt>Cost, quoted</dt><dd class="num">${usd(c.costQuotedUsd)}</dd>
+        <dt>Cost, mined</dt><dd class="num">${usd(c.costMinedUsd)}</dd>
+        <dt>Gas, quoted</dt><dd class="num">${Number(c.gasUnitsQuoted).toLocaleString()}</dd>
+        <dt>Gas, mined</dt><dd class="num">${Number(c.gasUnitsMined).toLocaleString()}</dd>
+        <dt>Range as signed</dt><dd>${c.rangeMatches ? "yes" : "no"}</dd>
+      </dl>
+      <div class="actions"><button class="go" onclick="pick('${e.newTokenId}')">Check again</button>
+        ${r.chain.fork ? `<span class="status num">${short(e.tx)}</span>` : `<a class="link" href="${r.chain.explorer}/tx/${e.tx}" target="_blank" rel="noopener">View transaction</a>`}</div>
+      <p class="src">Mined cost uses the gas this transaction actually used, priced at mainnet gas, plus the quoted swap. On ${esc(r.chain.name)} the swap is priced, not executed.</p>`;
+  },
+};
+
+function render() {
+  nav();
+  const s = $("#screen");
+  s.classList.remove("screen"); void s.offsetWidth; s.classList.add("screen");
+  const r = view.receipt;
+  if (!r) {
+    s.innerHTML = `<p class="meta">Position #${view.tokenId}</p><h1>Not checked yet.</h1>
+      <div class="actions"><button class="go" onclick="doDecide()" ${view.busy ? "disabled" : ""}>Should I move it?</button><span class="status">${esc(view.busy)}</span></div>`;
+    return;
+  }
+  s.innerHTML = screens[view.screen](r);
+}
+function go(screen) { view.screen = screen; render(); }
+
+async function doDecide() {
+  view.busy = "Reading the pool and replaying the last 24 hours…"; render();
+  try { view.receipt = await step("decide", { tokenId: view.tokenId }); view.screen = "decision"; }
+  catch (e) { alert(e.message); }
+  view.busy = ""; await refresh(); render();
+}
+async function doApprove() {
+  const id = view.receipt.id, tokenIdOf = view.receipt.position.tokenId;
+  try {
+    view.busy = "Signing…"; render();
+    await step("approve", { id, tokenIdOf });
+    view.busy = "Sending to Uniswap and waiting for the block…"; render();
+    view.receipt = await step("execute", { id, tokenIdOf });
+    view.screen = "mined";
+  } catch (e) { alert(e.message); }
+  view.busy = ""; await refresh(); render();
+}
+async function refresh() { if (state.live) await loadState(); }
+
+(async () => {
+  await loadState();
+  const list = positionsList();
+  const first = state.live ? list[0] : (state.deployment?.positions?.[0]?.tokenId ?? list[0]);
+  view.tokenId = first; view.receipt = latestFor(first) ?? null;
+  if (!state.live) view.receipt = recorded(first, ["AWAITING_APPROVAL", "MINED"]) ?? view.receipt;
+  render();
+})();
+</script>
+</body>
+</html>

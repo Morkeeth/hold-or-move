@@ -7,7 +7,8 @@ import { MAINNET, MAINNET_RPC } from "./config.ts";
 import { liquidityForUsd, usdOf } from "./math.ts";
 
 export type Swap = { b: number; a0: number; a1: number; L: number; t: number; f: number };
-export type SwapWindow = { fromBlock: number; toBlock: number; fetchedAt: string; poolId: string; swaps: Swap[] };
+/** protocolFee: v4 packed protocol fee of the pool (lower 12 bits zeroForOne, upper 12 bits oneForZero), in pips. */
+export type SwapWindow = { fromBlock: number; toBlock: number; fetchedAt: string; poolId: string; protocolFee?: number; swaps: Swap[] };
 
 const SWAP_TOPIC = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f";
 const BLOCKS_PER_DAY = 7200;
@@ -55,7 +56,11 @@ export async function fetchWindow(days: number, cacheDir = "data"): Promise<Swap
   const toBlock = head - (head % 600); // round so reruns in the same two hours hit the cache
   const fromBlock = toBlock - days * BLOCKS_PER_DAY;
   const file = `${cacheDir}/swaps-${fromBlock}-${toBlock}.json`;
-  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  if (existsSync(file)) {
+    const cached: SwapWindow = JSON.parse(readFileSync(file, "utf8"));
+    if (cached.protocolFee === undefined) { cached.protocolFee = await protocolFeeAt(toBlock); writeFileSync(file, JSON.stringify(cached)); }
+    return cached;
+  }
   const swaps: Swap[] = [];
   for (let start = fromBlock; start < toBlock; start += BLOCKS_PER_DAY) {
     const end = Math.min(start + BLOCKS_PER_DAY - 1, toBlock);
@@ -69,10 +74,24 @@ export async function fetchWindow(days: number, cacheDir = "data"): Promise<Swap
     ]);
     for (const l of logs) swaps.push(decodeSwap(l));
   }
-  const w: SwapWindow = { fromBlock, toBlock, fetchedAt: new Date().toISOString(), poolId: MAINNET.poolId, swaps };
+  const w: SwapWindow = { fromBlock, toBlock, fetchedAt: new Date().toISOString(), poolId: MAINNET.poolId, protocolFee: await protocolFeeAt(toBlock), swaps };
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(file, JSON.stringify(w));
   return w;
+}
+
+/** StateView.getSlot0(poolId).protocolFee, read at the latest block (public RPCs refuse old state).
+ *  The fee is a governance setting, so the latest value is assumed to hold across the 24h window. */
+async function protocolFeeAt(_block: number): Promise<number> {
+  const out: string = await rpc("eth_call", [{ to: MAINNET.stateView, data: "0xc815641c" + MAINNET.poolId.slice(2) }, "latest"]);
+  return Number(BigInt("0x" + out.slice(2 + 64 * 2, 2 + 64 * 3)));
+}
+
+/** The LP's share of a swap's fee rate. v4 charges protocolFee first, then lpFee on the rest:
+ *  swapFee = pf + lp - pf*lp/1e6, so lp = (swapFee - pf) / (1 - pf/1e6). Returns a fraction of input. */
+export function lpFeeRate(swapFeePips: number, packedProtocolFee: number, zeroForOne: boolean): number {
+  const pf = zeroForOne ? packedProtocolFee & 0xfff : (packedProtocolFee >> 12) & 0xfff;
+  return ((swapFeePips - pf) / (1 - pf / 1e6)) / 1e6;
 }
 
 export type ReplayResult = {
@@ -88,6 +107,8 @@ export type ReplayResult = {
 export function replayRange(w: SwapWindow, usd: number, tl: number, tu: number, nowTick: number): ReplayResult {
   const s = w.swaps;
   if (s.length === 0) return { feesUsd: 0, inRangeShare: 0, swapsInRange: 0 };
+  // Known limit: each swap's fee is shared using the active liquidity reported after the swap,
+  // even when the swap crossed initialised ticks with different liquidity on the way.
   const shift = nowTick - s[0].t;
   // Liquidity is sized once, at today's price, from the position's USD value.
   const Lpos = liquidityForUsd(usd, tl, tu, nowTick);
@@ -104,7 +125,7 @@ export function replayRange(w: SwapWindow, usd: number, tl: number, tu: number, 
       // v4 Swap amounts are the swapper's deltas: the negative side is what the swapper paid in.
       const in0 = x.a0 < 0 ? -x.a0 : 0;
       const in1 = x.a1 < 0 ? -x.a1 : 0;
-      const feeUsd = usdOf(in0, in1, x.t) * (x.f / 1e6);
+      const feeUsd = usdOf(in0, in1, x.t) * lpFeeRate(x.f, w.protocolFee ?? 0, in0 > 0);
       const share = Lpos / (x.L + Lpos);
       fees += feeUsd * share * frac;
       inSwaps++;

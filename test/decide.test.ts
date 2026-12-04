@@ -69,3 +69,16 @@ test("decodes signed v4 Swap data", () => {
   const s = decodeSwap({ blockNumber: "0x10", data });
   assert.deepEqual(s, { b: 16, a0: -5, a1: 7, L: 9, t: -203000, f: 500 });
 });
+
+test("LP fee excludes the protocol's cut (mainnet pool: 625 pips charged, 125 to protocol)", async () => {
+  const { lpFeeRate } = await import("../src/replay.ts");
+  const packed = (125 << 12) | 125;
+  assert.ok(Math.abs(lpFeeRate(625, packed, true) - 0.0005) < 1e-6);
+  assert.ok(Math.abs(lpFeeRate(500, 0, false) - 0.0005) < 1e-12);
+});
+
+test("an already centred position holds with a plain reason", () => {
+  const d = decide({ holdFeesUsd: 74.37, moveFeesUsd: 74.37, swapCostUsd: 0, gasUsd: 6.57, policy });
+  assert.equal(d.verdict, "HOLD");
+  assert.match(d.reason, /already where the move would put you/);
+});

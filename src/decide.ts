@@ -44,7 +44,9 @@ export function decide(i: DecisionInput): Decision {
   let reason: string;
   if (verdict === "MOVE") {
     reason = `Moving earns ${usd(gainUsd)} more over ${i.policy.horizonHours}h and costs ${usd(costUsd)}. Net ${usd(netUsd)} clears your floor of ${usd(i.policy.minNetUsd)}.`;
-  } else if (gainUsd <= 0) {
+  } else if (Math.abs(gainUsd) < 0.01) {
+    reason = `You are already where the move would put you. Moving only adds ${usd(costUsd)} of cost.`;
+  } else if (gainUsd < 0) {
     reason = `Your current range earns ${usd(i.holdFeesUsd)}, more than the new one would (${usd(i.moveFeesUsd)}). Moving only adds cost.`;
   } else if (netUsd < 0) {
     reason = `Moving earns ${usd(gainUsd)} more but costs ${usd(costUsd)}, mostly ${big}. Holding keeps ${usd(-netUsd)}.`;

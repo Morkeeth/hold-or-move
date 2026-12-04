@@ -5,9 +5,9 @@
 //   run src/agent.ts execute <receiptId>      -> verifies the signature, sends the move, reconciles quoted vs mined
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { encodeFunctionData, parseEventLogs, recoverTypedDataAddress, type Hex } from "viem";
+import { encodeFunctionData, parseEventLogs, recoverTypedDataAddress, keccak256, type Hex, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { pub, walletFor, loadKey, posmAbi, readPosition, readSlot0, moveCalldata, deadline, poolIdOf, type Position } from "./chain.ts";
+import { pub, walletFor, loadKey, posmAbi, erc20, readPosition, readSlot0, moveCalldata, poolIdOf, type Position } from "./chain.ts";
 import { SEPOLIA, EXEC_RPC } from "./config.ts";
 import { snapshot, quoteBest } from "./market.ts";
 import { fetchWindow, replayRange, type SwapWindow } from "./replay.ts";
@@ -25,7 +25,8 @@ const domain = { name: "Hold or Move", version: "1", chainId: SEPOLIA.chainId, v
 const types = {
   Move: [
     { name: "tokenId", type: "uint256" }, { name: "tickLower", type: "int24" }, { name: "tickUpper", type: "int24" },
-    { name: "liquidity", type: "uint256" }, { name: "maxCostCents", type: "uint256" }, { name: "deadline", type: "uint256" },
+    { name: "liquidity", type: "uint256" }, { name: "oldLiquidity", type: "uint256" }, { name: "maxCostCents", type: "uint256" },
+    { name: "deadline", type: "uint256" }, { name: "calldataHash", type: "bytes32" },
   ],
 } as const;
 
@@ -40,14 +41,16 @@ function windowStats(w: SwapWindow) {
 
 export async function decideFor(tokenId: bigint) {
   const pos: Position = await readPosition(tokenId);
-  const { tick } = await readSlot0(pos.key);
+  const slot = await readSlot0(pos.key);
+  const tick = slot.tick; // integer tick: decides "in range", as v4 does
+  const t = 2 * Math.log(Number(slot.sqrtPriceX96) / 2 ** 96) / Math.log(1.0001); // exact price for amounts
   const [main, w] = await Promise.all([snapshot(), fetchWindow(1)]);
   const { ethUsd, gasPrice } = main;
 
   // The position today, at the execution pool's price.
   const L = Number(pos.liquidity);
-  const [h0, h1] = amountsFor(L, pos.tl, pos.tu, tick);
-  const valueUsd = usdOf(h0, h1, tick);
+  const [h0, h1] = amountsFor(L, pos.tl, pos.tu, t);
+  const valueUsd = usdOf(h0, h1, t);
   const inRange = tick >= pos.tl && tick < pos.tu;
 
   // The one candidate move: same width, centred on today's price.
@@ -56,12 +59,12 @@ export async function decideFor(tokenId: bigint) {
   const ntu = ntl + width;
 
   // Projected fees on the replayed mainnet path, same path for both ranges.
-  const hold = replayRange(w, valueUsd, pos.tl, pos.tu, tick);
-  const move = replayRange(w, valueUsd, ntl, ntu, tick);
+  const hold = replayRange(w, valueUsd, pos.tl, pos.tu, t);
+  const move = replayRange(w, valueUsd, ntl, ntu, t);
 
   // The swap a real LP needs to fit the new range, sized to this position, quoted on mainnet.
-  const [u0, u1] = amountsFor(1, ntl, ntu, tick);
-  const p = priceAt(tick);
+  const [u0, u1] = amountsFor(1, ntl, ntu, t);
+  const p = priceAt(t);
   const target0 = (u0 * p) / (u0 * p + u1); // share of value the new range holds in ETH
   const surplus1 = h0 * p - target0 * (h0 * p + h1); // in raw USDC units; > 0 means sell ETH
   const sellEth = surplus1 > 0;
@@ -76,8 +79,8 @@ export async function decideFor(tokenId: bigint) {
 
   // The move itself, built and gas-estimated against the real PositionManager on the execution chain.
   const valueAfter = valueUsd - swap.costUsd;
-  const newL = liquidityForUsd(valueAfter, ntl, ntu, tick);
-  const [n0, n1] = amountsFor(newL, ntl, ntu, tick);
+  const newL = liquidityForUsd(valueAfter, ntl, ntu, t);
+  const [n0, n1] = amountsFor(newL, ntl, ntu, t);
   const plan = {
     tokenId: tokenId.toString(), tickLower: ntl, tickUpper: ntu,
     liquidity: BigInt(Math.floor(newL * 0.999)).toString(),
@@ -85,11 +88,11 @@ export async function decideFor(tokenId: bigint) {
     max0: (BigInt(Math.ceil(n0 * 1.01)) + 1n).toString(), max1: (BigInt(Math.ceil(n1 * 1.01)) + 1n).toString(),
   };
   const lp = walletFor("agent").account.address;
-  const data = encodeFunctionData({
-    abi: posmAbi, functionName: "modifyLiquidities",
-    args: [moveCalldata({ key: pos.key, burnId: tokenId, min0: BigInt(plan.min0), min1: BigInt(plan.min1), tl: ntl, tu: ntu, L: BigInt(plan.liquidity), max0: BigInt(plan.max0), max1: BigInt(plan.max1), owner: lp }), deadline()],
-  });
-  const moveGas = await pub.estimateGas({ account: lp, to: SEPOLIA.positionManager, data });
+  const planDeadline = Math.floor(Date.now() / 1000) + 3600;
+  const data = buildMove(pos, plan, planDeadline, lp);
+  let moveGas: bigint, gasEstimated = true;
+  try { moveGas = await pub.estimateGas({ account: lp, to: SEPOLIA.positionManager, data }); }
+  catch { moveGas = 360_000n; gasEstimated = false; } // a HOLD must not depend on the move being sendable
   const gasUnits = moveGas + swap.gasUnits;
   const gasUsd = (Number(gasUnits) * Number(gasPrice) / 1e18) * ethUsd;
 
@@ -110,12 +113,23 @@ export async function decideFor(tokenId: bigint) {
     hold: { feesUsd: r2(hold.feesUsd), inRangeShare: hold.inRangeShare },
     move: { tickLower: ntl, tickUpper: ntu, lowUsd: r2(ethUsdAt(ntl)), highUsd: r2(ethUsdAt(ntu)), feesUsd: r2(move.feesUsd), inRangeShare: move.inRangeShare },
     swap: { sell: sellEth ? "ETH" : "USDC", amountIn: sellEth ? Number(swap.amountIn) / 1e18 : Number(swap.amountIn) / 1e6, receive: sellEth ? Number(swap.amountOut) / 1e6 : Number(swap.amountOut) / 1e18, inUsd: r2(swap.inUsd), outUsd: r2(swap.outUsd), costUsd: r2(swap.costUsd), venue: swap.venue, quotedAtBlock: main.block.toString(), quotedOn: "Ethereum mainnet quoter, eth_call (not executed)", executed: false },
-    gas: { moveUnits: moveGas.toString(), swapUnits: swap.gasUnits.toString(), gwei: Number(gasPrice) / 1e9, usd: r2(gasUsd), estimatedOn: isFork ? "Sepolia fork" : "Sepolia" },
+    gas: { estimated: gasEstimated, moveUnits: moveGas.toString(), swapUnits: swap.gasUnits.toString(), gwei: Number(gasPrice) / 1e9, usd: r2(gasUsd), estimatedOn: isFork ? "Sepolia fork" : "Sepolia" },
     decision: { ...d, gainUsd: r2(d.gainUsd), costUsd: r2(d.costUsd), netUsd: r2(d.netUsd), paybackHours: d.paybackHours === null ? null : r2(d.paybackHours) },
-    plan: d.verdict === "MOVE" ? { ...plan, maxCostCents: Math.ceil(d.costUsd * 100 * 1.5), deadline: Math.floor(Date.now() / 1000) + 3600 } : null,
+    plan: d.verdict === "MOVE" ? {
+      ...plan, oldLiquidity: pos.liquidity.toString(), recipient: lp,
+      maxCostCents: Math.ceil(d.costUsd * 100 * 1.5), deadline: planDeadline, calldataHash: keccak256(data),
+      inventory: { note: "On Sepolia the LP wallet's own tokens stand in for the swap. The wallet tops up what the burn does not return.", needEth: Math.max(0, n0 - h0) / 1e18, needUsdc: Math.max(0, n1 - h1) / 1e6 },
+    } : null,
   };
   save(receipt);
   return receipt;
+}
+
+function buildMove(pos: Position, plan: any, dl: number, recipient: Address): Hex {
+  return encodeFunctionData({
+    abi: posmAbi, functionName: "modifyLiquidities",
+    args: [moveCalldata({ key: pos.key, burnId: BigInt(plan.tokenId), min0: BigInt(plan.min0), min1: BigInt(plan.min1), tl: plan.tickLower, tu: plan.tickUpper, L: BigInt(plan.liquidity), max0: BigInt(plan.max0), max1: BigInt(plan.max1), owner: recipient }), BigInt(dl)],
+  });
 }
 
 export function save(r: any) {
@@ -126,7 +140,8 @@ export const load = (id: string) => JSON.parse(readFileSync(`${RECEIPTS}${id}.js
 
 const moveMessage = (plan: any) => ({
   tokenId: BigInt(plan.tokenId), tickLower: plan.tickLower, tickUpper: plan.tickUpper,
-  liquidity: BigInt(plan.liquidity), maxCostCents: BigInt(plan.maxCostCents), deadline: BigInt(plan.deadline),
+  liquidity: BigInt(plan.liquidity), oldLiquidity: BigInt(plan.oldLiquidity), maxCostCents: BigInt(plan.maxCostCents),
+  deadline: BigInt(plan.deadline), calldataHash: plan.calldataHash as Hex,
 });
 
 /** The owner's approval: an EIP-712 signature over the exact plan. In the demo the owner key is local. */
@@ -150,14 +165,25 @@ export async function execute(id: string) {
 
   // Refuse if the position changed since the owner looked at it.
   const pos = await readPosition(BigInt(r.plan.tokenId));
-  if (pos.tl !== r.position.tickLower || pos.tu !== r.position.tickUpper) throw new Error("position changed since approval");
+  if (pos.tl !== r.position.tickLower || pos.tu !== r.position.tickUpper || pos.liquidity.toString() !== r.plan.oldLiquidity)
+    throw new Error("position changed since approval");
 
+  // The transaction must be byte for byte the one the owner signed.
   const wallet = walletFor("agent");
   const p = r.plan;
-  const data = encodeFunctionData({
-    abi: posmAbi, functionName: "modifyLiquidities",
-    args: [moveCalldata({ key: pos.key, burnId: BigInt(p.tokenId), min0: BigInt(p.min0), min1: BigInt(p.min1), tl: p.tickLower, tu: p.tickUpper, L: BigInt(p.liquidity), max0: BigInt(p.max0), max1: BigInt(p.max1), owner: wallet.account.address }), deadline()],
-  });
+  if (wallet.account.address !== p.recipient) throw new Error("recipient differs from the signed plan");
+  const data = buildMove(pos, p, p.deadline, p.recipient);
+  if (keccak256(data) !== p.calldataHash) throw new Error("calldata differs from the signed plan");
+
+  // Cost cap: re-price gas now and refuse above the signed limit.
+  const fresh = await snapshot();
+  const gasNow = await pub.estimateGas({ account: wallet.account, to: SEPOLIA.positionManager, data });
+  const costNow = r.swap.costUsd + ((Number(gasNow) + Number(r.gas.swapUnits)) * Number(fresh.gasPrice) / 1e18) * fresh.ethUsd;
+  if (costNow * 100 > p.maxCostCents) throw new Error(`cost now ${costNow.toFixed(2)} is above the signed limit`);
+
+  const tokens = [pos.key.currency0, pos.key.currency1];
+  const bal = () => Promise.all(tokens.map((a) => pub.readContract({ address: a, abi: erc20, functionName: "balanceOf", args: [wallet.account.address] })));
+  const before = await bal();
   const hash = await wallet.sendTransaction({ to: SEPOLIA.positionManager, data });
   const rc = await pub.waitForTransactionReceipt({ hash, timeout: 300_000 });
   if (rc.status !== "success") { r.status = "REVERTED"; r.execution = { tx: hash }; save(r); throw new Error(`move reverted: ${hash}`); }
@@ -165,10 +191,14 @@ export async function execute(id: string) {
   const minted = parseEventLogs({ abi: posmAbi, logs: rc.logs, eventName: "Transfer" }).find((l) => l.args.from === "0x0000000000000000000000000000000000000000");
   const newId = minted!.args.id;
   const np = await readPosition(newId);
-  const now = await snapshot();
-  const minedGasUsd = ((Number(rc.gasUsed) + Number(r.gas.swapUnits)) * Number(now.gasPrice) / 1e18) * now.ethUsd;
+  const after = await bal();
+  // Same mainnet gas price and ETH price as the quote, so the only thing that changes is the gas actually used.
+  const minedGasUsd = ((Number(rc.gasUsed) + Number(r.gas.swapUnits)) * r.gas.gwei / 1e9) * r.market.ethUsd;
   r.execution = {
     tx: hash, block: rc.blockNumber.toString(), gasUsed: rc.gasUsed.toString(),
+    gasPaidSepoliaEth: Number(rc.gasUsed * rc.effectiveGasPrice) / 1e18,
+    walletDelta: { eth: Number(after[0] - before[0]) / 1e18, usdc: Number(after[1] - before[1]) / 1e6 },
+    costCheckUsd: r2(costNow),
     newTokenId: newId.toString(), newTickLower: np.tl, newTickUpper: np.tu, newLiquidity: np.liquidity.toString(),
     oldBurned: true, minedAt: new Date().toISOString(),
   };
@@ -177,7 +207,7 @@ export async function execute(id: string) {
     liquidityPlanned: p.liquidity, liquidityMined: np.liquidity.toString(),
     rangeMatches: np.tl === p.tickLower && np.tu === p.tickUpper,
     costQuotedUsd: r.decision.costUsd, costMinedUsd: r2(r.swap.costUsd + minedGasUsd),
-    note: "Mined cost = mined gas units of the move plus the quoted swap gas, priced at the mainnet gas price now, plus the quoted swap cost.",
+    note: "Mined cost = gas the move actually used plus the quoted swap gas, both at the quote's mainnet gas price, plus the quoted swap cost. The swap is priced on mainnet, not executed on Sepolia.",
   };
   r.status = "MINED";
   save(r);
