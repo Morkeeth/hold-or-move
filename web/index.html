@@ -212,6 +212,7 @@ const screens = {
         <span class="k">Hold earns</span><div class="bar cost" style="width:${w(r.hold.feesUsd)}%"></div><span class="v num">${usd(r.hold.feesUsd)}</span>
         <span class="k">Move earns</span><div class="bar gain" style="width:${w(r.move.feesUsd)}%"></div><span class="v num">${usd(r.move.feesUsd)}</span>
         <span class="k">Move costs</span><div class="bar cost" style="width:${w(d.costUsd)}%;opacity:.35"></div><span class="v num">${usd(d.costUsd)}</span>
+        <span></span><span class="k" style="font-size:13px">swap ${usd(r.swap.costUsd)} · gas ${usd(r.gas.usd)} at ${Math.round(r.gas.gwei)} gwei</span><span></span>
       </div>
       ${rail(r, { showNext: true })}
       <div class="actions">${move
