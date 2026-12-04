@@ -45,7 +45,7 @@ export function decide(i: DecisionInput): Decision {
   if (verdict === "MOVE") {
     reason = `Moving earns ${usd(gainUsd)} more over ${i.policy.horizonHours}h and costs ${usd(costUsd)}. Net ${usd(netUsd)} clears your floor of ${usd(i.policy.minNetUsd)}.`;
   } else if (gainUsd <= 0) {
-    reason = `Your current range earns as much as the new one would. Moving gains nothing and costs ${usd(costUsd)}.`;
+    reason = `Your current range earns ${usd(i.holdFeesUsd)}, more than the new one would (${usd(i.moveFeesUsd)}). Moving only adds cost.`;
   } else if (netUsd < 0) {
     reason = `Moving earns ${usd(gainUsd)} more but costs ${usd(costUsd)}, mostly ${big}. Holding keeps ${usd(-netUsd)}.`;
   } else {

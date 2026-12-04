@@ -1,0 +1,199 @@
+// The agent: read the position, price HOLD against one bounded move, ask the owner, execute, reconcile.
+// Usage:
+//   run src/agent.ts decide  <tokenId>        -> receipts/<id>.json  (HOLD, or AWAITING_APPROVAL with a plan)
+//   run src/agent.ts approve <receiptId>      -> the owner signs the exact plan (EIP-712)
+//   run src/agent.ts execute <receiptId>      -> verifies the signature, sends the move, reconciles quoted vs mined
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import { encodeFunctionData, parseEventLogs, recoverTypedDataAddress, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { pub, walletFor, loadKey, posmAbi, readPosition, readSlot0, moveCalldata, deadline, poolIdOf, type Position } from "./chain.ts";
+import { SEPOLIA, EXEC_RPC } from "./config.ts";
+import { snapshot, quoteBest } from "./market.ts";
+import { fetchWindow, replayRange, type SwapWindow } from "./replay.ts";
+import { amountsFor, liquidityForUsd, priceAt, usdOf, usdPerEth, alignDown } from "./math.ts";
+import { decide, type Policy } from "./decide.ts";
+
+const RECEIPTS = fileURLToPath(new URL("../receipts/", import.meta.url));
+const isFork = EXEC_RPC.includes("127.0.0.1") || EXEC_RPC.includes("localhost");
+const policy: Policy & { owner: string } = JSON.parse(readFileSync(new URL("../policy.json", import.meta.url), "utf8"));
+const json = (x: unknown) => JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2);
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const ethUsdAt = (tick: number) => usdPerEth(priceAt(tick));
+
+const domain = { name: "Hold or Move", version: "1", chainId: SEPOLIA.chainId, verifyingContract: SEPOLIA.positionManager } as const;
+const types = {
+  Move: [
+    { name: "tokenId", type: "uint256" }, { name: "tickLower", type: "int24" }, { name: "tickUpper", type: "int24" },
+    { name: "liquidity", type: "uint256" }, { name: "maxCostCents", type: "uint256" }, { name: "deadline", type: "uint256" },
+  ],
+} as const;
+
+function windowStats(w: SwapWindow) {
+  let vol = 0;
+  for (const s of w.swaps) vol += Math.abs(s.a1) / 1e6;
+  return {
+    fromBlock: w.fromBlock, toBlock: w.toBlock, swaps: w.swaps.length, volumeUsd: Math.round(vol),
+    startUsd: r2(ethUsdAt(w.swaps[0].t)), endUsd: r2(ethUsdAt(w.swaps[w.swaps.length - 1].t)), fetchedAt: w.fetchedAt,
+  };
+}
+
+export async function decideFor(tokenId: bigint) {
+  const pos: Position = await readPosition(tokenId);
+  const { tick } = await readSlot0(pos.key);
+  const [main, w] = await Promise.all([snapshot(), fetchWindow(1)]);
+  const { ethUsd, gasPrice } = main;
+
+  // The position today, at the execution pool's price.
+  const L = Number(pos.liquidity);
+  const [h0, h1] = amountsFor(L, pos.tl, pos.tu, tick);
+  const valueUsd = usdOf(h0, h1, tick);
+  const inRange = tick >= pos.tl && tick < pos.tu;
+
+  // The one candidate move: same width, centred on today's price.
+  const width = pos.tu - pos.tl;
+  const ntl = alignDown(tick - width / 2, pos.key.tickSpacing);
+  const ntu = ntl + width;
+
+  // Projected fees on the replayed mainnet path, same path for both ranges.
+  const hold = replayRange(w, valueUsd, pos.tl, pos.tu, tick);
+  const move = replayRange(w, valueUsd, ntl, ntu, tick);
+
+  // The swap a real LP needs to fit the new range, sized to this position, quoted on mainnet.
+  const [u0, u1] = amountsFor(1, ntl, ntu, tick);
+  const p = priceAt(tick);
+  const target0 = (u0 * p) / (u0 * p + u1); // share of value the new range holds in ETH
+  const surplus1 = h0 * p - target0 * (h0 * p + h1); // in raw USDC units; > 0 means sell ETH
+  const sellEth = surplus1 > 0;
+  const amountIn = BigInt(Math.floor(sellEth ? surplus1 / p : -surplus1));
+  let swap = { sellEth, amountIn: 0n, amountOut: 0n, costUsd: 0, gasUnits: 0n, inUsd: 0, outUsd: 0, venue: "none needed" };
+  if (amountIn > 0n && Number(amountIn) > (sellEth ? 1e12 : 1e4)) {
+    const q = await quoteBest(sellEth, amountIn, main.block);
+    const inUsd = sellEth ? (Number(amountIn) / 1e18) * ethUsd : Number(amountIn) / 1e6;
+    const outUsd = sellEth ? Number(q.amountOut) / 1e6 : (Number(q.amountOut) / 1e18) * ethUsd;
+    swap = { sellEth, amountIn, amountOut: q.amountOut, costUsd: Math.max(0, inUsd - outUsd), gasUnits: q.gasEstimate, inUsd, outUsd, venue: q.venue };
+  }
+
+  // The move itself, built and gas-estimated against the real PositionManager on the execution chain.
+  const valueAfter = valueUsd - swap.costUsd;
+  const newL = liquidityForUsd(valueAfter, ntl, ntu, tick);
+  const [n0, n1] = amountsFor(newL, ntl, ntu, tick);
+  const plan = {
+    tokenId: tokenId.toString(), tickLower: ntl, tickUpper: ntu,
+    liquidity: BigInt(Math.floor(newL * 0.999)).toString(),
+    min0: BigInt(Math.floor(h0 * 0.99)).toString(), min1: BigInt(Math.floor(h1 * 0.99)).toString(),
+    max0: (BigInt(Math.ceil(n0 * 1.01)) + 1n).toString(), max1: (BigInt(Math.ceil(n1 * 1.01)) + 1n).toString(),
+  };
+  const lp = walletFor("agent").account.address;
+  const data = encodeFunctionData({
+    abi: posmAbi, functionName: "modifyLiquidities",
+    args: [moveCalldata({ key: pos.key, burnId: tokenId, min0: BigInt(plan.min0), min1: BigInt(plan.min1), tl: ntl, tu: ntu, L: BigInt(plan.liquidity), max0: BigInt(plan.max0), max1: BigInt(plan.max1), owner: lp }), deadline()],
+  });
+  const moveGas = await pub.estimateGas({ account: lp, to: SEPOLIA.positionManager, data });
+  const gasUnits = moveGas + swap.gasUnits;
+  const gasUsd = (Number(gasUnits) * Number(gasPrice) / 1e18) * ethUsd;
+
+  const d = decide({ holdFeesUsd: hold.feesUsd, moveFeesUsd: move.feesUsd, swapCostUsd: swap.costUsd, gasUsd, policy });
+
+  const id = `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${tokenId}`;
+  const receipt: any = {
+    id, createdAt: new Date().toISOString(),
+    status: d.verdict === "MOVE" ? "AWAITING_APPROVAL" : "HOLD",
+    chain: { name: isFork ? "Sepolia fork (anvil)" : "Sepolia", id: SEPOLIA.chainId, fork: isFork, explorer: SEPOLIA.explorer },
+    policy,
+    position: {
+      tokenId: tokenId.toString(), owner: pos.owner, poolId: poolIdOf(pos.key), tickLower: pos.tl, tickUpper: pos.tu,
+      lowUsd: r2(ethUsdAt(pos.tl)), highUsd: r2(ethUsdAt(pos.tu)), valueUsd: r2(valueUsd), inRange,
+      eth: h0 / 1e18, usdc: h1 / 1e6,
+    },
+    market: { source: "Uniswap v4 ETH/USDC 0.05%, Ethereum mainnet", ethUsd: r2(ethUsd), mainnetTick: main.tick, mainnetBlock: main.block.toString(), execTick: tick, execUsd: r2(ethUsdAt(tick)), gasGwei: Number(gasPrice) / 1e9, window: windowStats(w) },
+    hold: { feesUsd: r2(hold.feesUsd), inRangeShare: hold.inRangeShare },
+    move: { tickLower: ntl, tickUpper: ntu, lowUsd: r2(ethUsdAt(ntl)), highUsd: r2(ethUsdAt(ntu)), feesUsd: r2(move.feesUsd), inRangeShare: move.inRangeShare },
+    swap: { sell: sellEth ? "ETH" : "USDC", amountIn: sellEth ? Number(swap.amountIn) / 1e18 : Number(swap.amountIn) / 1e6, receive: sellEth ? Number(swap.amountOut) / 1e6 : Number(swap.amountOut) / 1e18, inUsd: r2(swap.inUsd), outUsd: r2(swap.outUsd), costUsd: r2(swap.costUsd), venue: swap.venue, quotedAtBlock: main.block.toString(), quotedOn: "Ethereum mainnet quoter, eth_call (not executed)", executed: false },
+    gas: { moveUnits: moveGas.toString(), swapUnits: swap.gasUnits.toString(), gwei: Number(gasPrice) / 1e9, usd: r2(gasUsd), estimatedOn: isFork ? "Sepolia fork" : "Sepolia" },
+    decision: { ...d, gainUsd: r2(d.gainUsd), costUsd: r2(d.costUsd), netUsd: r2(d.netUsd), paybackHours: d.paybackHours === null ? null : r2(d.paybackHours) },
+    plan: d.verdict === "MOVE" ? { ...plan, maxCostCents: Math.ceil(d.costUsd * 100 * 1.5), deadline: Math.floor(Date.now() / 1000) + 3600 } : null,
+  };
+  save(receipt);
+  return receipt;
+}
+
+export function save(r: any) {
+  if (!existsSync(RECEIPTS)) mkdirSync(RECEIPTS, { recursive: true });
+  writeFileSync(`${RECEIPTS}${r.id}.json`, json(r));
+}
+export const load = (id: string) => JSON.parse(readFileSync(`${RECEIPTS}${id}.json`, "utf8"));
+
+const moveMessage = (plan: any) => ({
+  tokenId: BigInt(plan.tokenId), tickLower: plan.tickLower, tickUpper: plan.tickUpper,
+  liquidity: BigInt(plan.liquidity), maxCostCents: BigInt(plan.maxCostCents), deadline: BigInt(plan.deadline),
+});
+
+/** The owner's approval: an EIP-712 signature over the exact plan. In the demo the owner key is local. */
+export async function approve(id: string) {
+  const r = load(id);
+  if (r.status !== "AWAITING_APPROVAL") throw new Error(`nothing to approve: status ${r.status}`);
+  const owner = privateKeyToAccount(loadKey("owner"));
+  const signature = await owner.signTypedData({ domain, types, primaryType: "Move", message: moveMessage(r.plan) });
+  r.approval = { signer: owner.address, signature, at: new Date().toISOString() };
+  r.status = "APPROVED";
+  save(r);
+  return r;
+}
+
+export async function execute(id: string) {
+  const r = load(id);
+  if (r.status !== "APPROVED") throw new Error(`not approved: status ${r.status}`);
+  const signer = await recoverTypedDataAddress({ domain, types, primaryType: "Move", message: moveMessage(r.plan), signature: r.approval.signature as Hex });
+  if (signer.toLowerCase() !== policy.owner.toLowerCase()) throw new Error(`approval signed by ${signer}, not the owner ${policy.owner}`);
+  if (Date.now() / 1000 > r.plan.deadline) throw new Error("approval expired");
+
+  // Refuse if the position changed since the owner looked at it.
+  const pos = await readPosition(BigInt(r.plan.tokenId));
+  if (pos.tl !== r.position.tickLower || pos.tu !== r.position.tickUpper) throw new Error("position changed since approval");
+
+  const wallet = walletFor("agent");
+  const p = r.plan;
+  const data = encodeFunctionData({
+    abi: posmAbi, functionName: "modifyLiquidities",
+    args: [moveCalldata({ key: pos.key, burnId: BigInt(p.tokenId), min0: BigInt(p.min0), min1: BigInt(p.min1), tl: p.tickLower, tu: p.tickUpper, L: BigInt(p.liquidity), max0: BigInt(p.max0), max1: BigInt(p.max1), owner: wallet.account.address }), deadline()],
+  });
+  const hash = await wallet.sendTransaction({ to: SEPOLIA.positionManager, data });
+  const rc = await pub.waitForTransactionReceipt({ hash, timeout: 300_000 });
+  if (rc.status !== "success") { r.status = "REVERTED"; r.execution = { tx: hash }; save(r); throw new Error(`move reverted: ${hash}`); }
+
+  const minted = parseEventLogs({ abi: posmAbi, logs: rc.logs, eventName: "Transfer" }).find((l) => l.args.from === "0x0000000000000000000000000000000000000000");
+  const newId = minted!.args.id;
+  const np = await readPosition(newId);
+  const now = await snapshot();
+  const minedGasUsd = ((Number(rc.gasUsed) + Number(r.gas.swapUnits)) * Number(now.gasPrice) / 1e18) * now.ethUsd;
+  r.execution = {
+    tx: hash, block: rc.blockNumber.toString(), gasUsed: rc.gasUsed.toString(),
+    newTokenId: newId.toString(), newTickLower: np.tl, newTickUpper: np.tu, newLiquidity: np.liquidity.toString(),
+    oldBurned: true, minedAt: new Date().toISOString(),
+  };
+  r.reconcile = {
+    gasUnitsQuoted: r.gas.moveUnits, gasUnitsMined: rc.gasUsed.toString(),
+    liquidityPlanned: p.liquidity, liquidityMined: np.liquidity.toString(),
+    rangeMatches: np.tl === p.tickLower && np.tu === p.tickUpper,
+    costQuotedUsd: r.decision.costUsd, costMinedUsd: r2(r.swap.costUsd + minedGasUsd),
+    note: "Mined cost = mined gas units of the move plus the quoted swap gas, priced at the mainnet gas price now, plus the quoted swap cost.",
+  };
+  r.status = "MINED";
+  save(r);
+  return r;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [cmd, arg] = process.argv.slice(2);
+  const out =
+    cmd === "decide" ? await decideFor(BigInt(arg)) :
+    cmd === "approve" ? await approve(arg) :
+    cmd === "execute" ? await execute(arg) : null;
+  if (!out) { console.error("usage: decide <tokenId> | approve <receiptId> | execute <receiptId>"); process.exit(2); }
+  const d = out.decision;
+  console.log(`${out.status}  ${out.id}`);
+  console.log(`hold $${out.hold.feesUsd}  move $${out.move.feesUsd}  cost $${d.costUsd} (swap $${out.swap.costUsd}, gas $${out.gas.usd})  net $${d.netUsd}`);
+  console.log(d.reason);
+  if (out.execution) console.log(`mined ${out.execution.tx}  gas ${out.execution.gasUsed}  new position #${out.execution.newTokenId}`);
+}
