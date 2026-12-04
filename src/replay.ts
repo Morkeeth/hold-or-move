@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { MAINNET, MAINNET_RPC } from "./config.ts";
 import { liquidityForUsd, usdOf } from "./math.ts";
 
-export type Swap = { b: number; a0: number; a1: number; L: number; t: number; f: number };
+/** p: the tick the trade really happened at, used to value its fee (set only on a mirrored path). */
+export type Swap = { b: number; a0: number; a1: number; L: number; t: number; f: number; p?: number };
 /** protocolFee: v4 packed protocol fee of the pool (lower 12 bits zeroForOne, upper 12 bits oneForZero), in pips. */
 export type SwapWindow = { fromBlock: number; toBlock: number; fetchedAt: string; poolId: string; protocolFee?: number; swaps: Swap[] };
 
@@ -125,7 +126,7 @@ export function replayRange(w: SwapWindow, usd: number, tl: number, tu: number, 
       // v4 Swap amounts are the swapper's deltas: the negative side is what the swapper paid in.
       const in0 = x.a0 < 0 ? -x.a0 : 0;
       const in1 = x.a1 < 0 ? -x.a1 : 0;
-      const feeUsd = usdOf(in0, in1, x.t) * lpFeeRate(x.f, w.protocolFee ?? 0, in0 > 0);
+      const feeUsd = usdOf(in0, in1, x.p ?? x.t) * lpFeeRate(x.f, w.protocolFee ?? 0, in0 > 0);
       const share = Lpos / (x.L + Lpos);
       fees += feeUsd * share * frac;
       inSwaps++;
@@ -140,3 +141,25 @@ export function replayRange(w: SwapWindow, usd: number, tl: number, tu: number, 
 
 export const windowDays = (w: SwapWindow) => (w.toBlock - w.fromBlock) / BLOCKS_PER_DAY;
 export { rpc as mainnetRpc };
+
+/** The window replayed in both directions: each tick offset mirrored around the start. */
+export function mirrored(w: SwapWindow): SwapWindow {
+  const s0 = w.swaps[0]?.t ?? 0;
+  return { ...w, swaps: w.swaps.map((x) => ({ ...x, t: 2 * s0 - x.t, p: x.t })) };
+}
+
+/**
+ * Drift-neutral projection: the average of the real path and its mirror. It keeps the window's volatility
+ * and volume but does not bet that the last 24 hours' trend continues.
+ */
+export function replayNeutral(w: SwapWindow, usd: number, tl: number, tu: number, nowTick: number): ReplayResult & { up: number; down: number } {
+  const a = replayRange(w, usd, tl, tu, nowTick);
+  const b = replayRange(mirrored(w), usd, tl, tu, nowTick);
+  return {
+    feesUsd: (a.feesUsd + b.feesUsd) / 2,
+    inRangeShare: (a.inRangeShare + b.inRangeShare) / 2,
+    swapsInRange: Math.round((a.swapsInRange + b.swapsInRange) / 2),
+    up: a.feesUsd, down: b.feesUsd,
+  };
+}
+

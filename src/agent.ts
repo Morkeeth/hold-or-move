@@ -7,7 +7,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { pub, walletFor, loadKey, posmAbi, erc20, readPosition, readSlot0, moveCalldata, poolIdOf, type Position } from "./chain.ts";
 import { SEPOLIA, EXEC_RPC } from "./config.ts";
 import { snapshot, quoteBest } from "./market.ts";
-import { fetchWindow, replayRange, type SwapWindow } from "./replay.ts";
+import { fetchWindow, replayNeutral, type SwapWindow } from "./replay.ts";
 import { amountsFor, liquidityForUsd, priceAt, usdOf, usdPerEth, alignDown } from "./math.ts";
 import { decide, type Policy } from "./decide.ts";
 
@@ -56,8 +56,8 @@ export async function decideFor(tokenId: bigint) {
   const ntu = ntl + width;
 
   // Projected fees on the replayed mainnet path, same path for both ranges.
-  const hold = replayRange(w, valueUsd, pos.tl, pos.tu, t);
-  const move = replayRange(w, valueUsd, ntl, ntu, t);
+  const hold = replayNeutral(w, valueUsd, pos.tl, pos.tu, t);
+  const move = replayNeutral(w, valueUsd, ntl, ntu, t);
 
   // The swap a real LP needs to fit the new range, sized to this position, quoted on mainnet.
   const [u0, u1] = amountsFor(1, ntl, ntu, t);
@@ -69,8 +69,9 @@ export async function decideFor(tokenId: bigint) {
   let swap = { sellEth, amountIn: 0n, amountOut: 0n, costUsd: 0, gasUnits: 0n, inUsd: 0, outUsd: 0, venue: "none needed" };
   if (amountIn > 0n && Number(amountIn) > (sellEth ? 1e12 : 1e4)) {
     const q = await quoteBest(sellEth, amountIn, main.block);
-    const inUsd = sellEth ? (Number(amountIn) / 1e18) * ethUsd : Number(amountIn) / 1e6;
-    const outUsd = sellEth ? Number(q.amountOut) / 1e6 : (Number(q.amountOut) / 1e18) * ethUsd;
+    // Cost against the chosen venue's own price, so a gap between pools is not counted as gain or loss.
+    const inUsd = sellEth ? (Number(amountIn) / 1e18) * q.midEthUsd : Number(amountIn) / 1e6;
+    const outUsd = sellEth ? Number(q.amountOut) / 1e6 : (Number(q.amountOut) / 1e18) * q.midEthUsd;
     swap = { sellEth, amountIn, amountOut: q.amountOut, costUsd: Math.max(0, inUsd - outUsd), gasUnits: q.gasEstimate, inUsd, outUsd, venue: q.venue };
   }
 
@@ -107,8 +108,8 @@ export async function decideFor(tokenId: bigint) {
       eth: h0 / 1e18, usdc: h1 / 1e6,
     },
     market: { source: "Uniswap v4 ETH/USDC 0.05%, Ethereum mainnet", ethUsd: r2(ethUsd), mainnetTick: main.tick, mainnetBlock: main.block.toString(), execTick: tick, execUsd: r2(ethUsdAt(tick)), gasGwei: Number(gasPrice) / 1e9, window: windowStats(w) },
-    hold: { feesUsd: r2(hold.feesUsd), inRangeShare: hold.inRangeShare },
-    move: { tickLower: ntl, tickUpper: ntu, lowUsd: r2(ethUsdAt(ntl)), highUsd: r2(ethUsdAt(ntu)), feesUsd: r2(move.feesUsd), inRangeShare: move.inRangeShare },
+    hold: { feesUsd: r2(hold.feesUsd), inRangeShare: hold.inRangeShare, ifTrendRepeats: r2(hold.up), ifTrendReverses: r2(hold.down) },
+    move: { tickLower: ntl, tickUpper: ntu, lowUsd: r2(ethUsdAt(ntl)), highUsd: r2(ethUsdAt(ntu)), feesUsd: r2(move.feesUsd), inRangeShare: move.inRangeShare, ifTrendRepeats: r2(move.up), ifTrendReverses: r2(move.down) },
     swap: { sell: sellEth ? "ETH" : "USDC", amountIn: sellEth ? Number(swap.amountIn) / 1e18 : Number(swap.amountIn) / 1e6, receive: sellEth ? Number(swap.amountOut) / 1e6 : Number(swap.amountOut) / 1e18, inUsd: r2(swap.inUsd), outUsd: r2(swap.outUsd), costUsd: r2(swap.costUsd), venue: swap.venue, quotedAtBlock: main.block.toString(), quotedOn: "Ethereum mainnet quoter, eth_call (not executed)", executed: false },
     gas: { estimated: gasEstimated, moveUnits: moveGas.toString(), swapUnits: swap.gasUnits.toString(), gwei: Number(gasPrice) / 1e9, usd: r2(gasUsd), estimatedOn: isFork ? "Sepolia fork" : "Sepolia" },
     decision: { ...d, gainUsd: r2(d.gainUsd), costUsd: r2(d.costUsd), netUsd: r2(d.netUsd), paybackHours: d.paybackHours === null ? null : r2(d.paybackHours) },

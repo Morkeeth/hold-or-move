@@ -1,9 +1,20 @@
 {
-  "name": "agentic-markets-lp",
+  "name": "hold-or-move",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "scripts": {
+    "build": "./build.sh",
     "test": "tsx --test test/*.test.ts",
-    "agent": "tsx src/agent.ts"
+    "keys": "./scripts/keys.sh",
+    "story": "./scripts/story.sh",
+    "app": "node dist/server.mjs"
+  },
+  "dependencies": {
+    "viem": "2.58.10"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15"
   }
 }

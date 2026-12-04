@@ -82,3 +82,15 @@ test("an already centred position holds with a plain reason", () => {
   assert.equal(d.verdict, "HOLD");
   assert.match(d.reason, /already where the move would put you/);
 });
+
+test("drift-neutral replay does not reward a range for the window's trend", async () => {
+  const { replayNeutral } = await import("../src/replay.ts");
+  const t0 = -203000;
+  const sw = (b: number, t: number) => ({ b, a0: -1e18, a1: 1500e6, L: 1e17, t, f: 500 });
+  // price walks down 400 ticks: a range below the start earns on the real path, a range above on the mirror
+  const w: SwapWindow = { fromBlock: 0, toBlock: 400, fetchedAt: "", poolId: "", swaps: [0, 1, 2, 3, 4].map((i) => sw(i * 100, t0 - i * 100)) };
+  const below = replayNeutral(w, 10_000, t0 - 400, t0 - 200, t0);
+  const above = replayNeutral(w, 10_000, t0 + 200, t0 + 400, t0);
+  assert.ok(Math.abs(below.feesUsd / above.feesUsd - 1) < 0.02, `${below.feesUsd} vs ${above.feesUsd}`);
+  assert.ok(below.up > 0 && below.down === 0);
+});

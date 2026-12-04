@@ -1,0 +1,13 @@
+#!/bin/sh
+# Make the two local test keys (agent and owner) and point policy.json at the new owner.
+# Keys go to secrets/, which git ignores. Use them on testnets only.
+set -e
+cd "$(dirname "$0")/.."
+mkdir -p secrets && chmod 700 secrets
+for who in agent owner; do
+  [ -f "secrets/$who.json" ] || { cast wallet new --json > "secrets/$who.json"; chmod 600 "secrets/$who.json"; }
+done
+OWNER=$(node -e "console.log(require('./secrets/owner.json')[0].address)")
+node -e "const f='policy.json',fs=require('fs'),p=JSON.parse(fs.readFileSync(f));p.owner='$OWNER';fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
+echo "agent $(node -e "console.log(require('./secrets/agent.json')[0].address)")  (fund this one with a little Sepolia ETH)"
+echo "owner $OWNER  (signs approvals; needs no funds)"

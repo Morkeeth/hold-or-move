@@ -70,7 +70,7 @@ for (const [t, amt] of [[wethAddr, 1000n * 10n ** 18n], [usdcAddr, 2_000_000n * 
 log("inventory minted and approved");
 
 // Two starting positions, both 10% wide (±500 ticks):
-//  A "drifted": $20,000 placed when ETH was 8% higher, now out of range.
+//  A "drifted": $20,000 placed when ETH was 15% higher, now well out of range.
 //  B "near":    $5,000 sitting just under today's price.
 async function mintPosition(label: string, usd: number, tl: number, tu: number) {
   const L = liquidityForUsd(usd, tl, tu, tick);
@@ -85,7 +85,7 @@ async function mintPosition(label: string, usd: number, tl: number, tu: number) 
   return { label, tokenId: id.toString(), usd, tl, tu, tx: r.transactionHash };
 }
 const half = 500;
-const centreA = alignDown(Math.round(tickForUsd(usdPerEth(priceAt(tick)) * 1.08)), 10);
+const centreA = alignDown(Math.round(tickForUsd(usdPerEth(priceAt(tick)) * 1.15)), 10);
 const A = await mintPosition("A", 20_000, centreA - half, centreA + half);
 const topB = alignDown(tick, 10) - 10;
 const B = await mintPosition("B", 5_000, topB - 2 * half, topB);

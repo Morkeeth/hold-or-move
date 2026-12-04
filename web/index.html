@@ -49,6 +49,11 @@
   dl { display: grid; grid-template-columns: 1fr auto; gap: 12px 16px; font-size: 15px; margin-bottom: 36px; }
   dt { color: var(--mute); }
   dd { text-align: right; }
+  .history { list-style: none; padding: 0; margin: 0 0 36px; font-size: 14px; }
+  .history li { display: grid; grid-template-columns: 64px 64px 1fr auto; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .history li:last-child { border-bottom: 1px solid var(--line); }
+  .history .t, .history .g { color: var(--mute); }
+  .history .m { color: var(--blue); }
   .src { font-size: 12.5px; color: var(--mute); line-height: 1.5; border-top: 1px solid var(--line); padding-top: 14px; margin-top: auto; }
   .src a, .link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .actions { display: flex; gap: 18px; align-items: center; margin: 8px 0 40px; }
@@ -146,11 +151,22 @@ function rail(r, { showNext = false, range = null } = {}) {
   </div>`;
 }
 
+// Every check on this position, newest first: the decision changes when gas or price changes.
+function history(id) {
+  const rows = state.receipts.filter((r) => r.position.tokenId === id);
+  if (rows.length === 0) return "";
+  return `<p class="meta">Checks</p><ul class="history">${rows.map((r) => {
+    const move = r.decision.verdict === "MOVE";
+    const t = new Date(r.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return `<li><span class="t num">${t}</span><span class="${move ? "m" : ""}">${move ? "Move" : "Hold"}</span><span class="g num">gas ${Math.round(r.gas.gwei)} gwei</span><span class="num">${move ? signed(r.decision.netUsd) : usd(-r.decision.netUsd) + " kept"}</span></li>`;
+  }).join("")}</ul>`;
+}
+
 function sources(r) {
   const w = r.market.window;
   const gap = Math.abs(r.market.execUsd / r.market.ethUsd - 1);
   const gapNote = gap > 0.01 ? ` The test pool's price is ${(gap * 100).toFixed(1)}% away from mainnet (${price(r.market.ethUsd)}).` : "";
-  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price. Swap: ${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}. Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei mainnet. The position lives on ${esc(r.chain.name)}.${gapNote}</p>`;
+  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price in both directions, so the last day's trend is not assumed to repeat. Swap: ${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}. Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei mainnet. The position lives on ${esc(r.chain.name)}.${gapNote}</p>`;
 }
 
 const screens = {
@@ -167,7 +183,8 @@ const screens = {
         <dt>Holds</dt><dd>${holds}</dd>
         <dt>Earning fees now</dt><dd>${p.inRange ? "yes" : "no"}</dd>
       </dl>
-      <div class="actions"><button class="go" onclick="doDecide()" ${view.busy ? "disabled" : ""}>Should I move it?</button><span class="status">${esc(view.busy)}</span></div>`;
+      <div class="actions"><button class="go" onclick="doDecide()" ${view.busy ? "disabled" : ""}>Should I move it?</button><span class="status">${esc(view.busy)}</span></div>
+      ${history(p.tokenId)}`;
   },
   decision(r) {
     const d = r.decision, move = d.verdict === "MOVE";

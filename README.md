@@ -28,31 +28,33 @@ No hook, no vault and no new pool are needed. It works on a position that alread
 
 ## Run it
 
-Requirements: Node 20+, Foundry (`anvil`, `forge`).
+Requirements: Node 20+, Foundry (`anvil`, `forge`, `cast`).
 
 ```sh
+npm install                          # viem, plus tsx and esbuild for building
+npm run keys                         # two local test keys in secrets/, owner written to policy.json
 forge build                          # test token for the demo pool
-./build.sh                           # bundle the TypeScript (viem) into dist/
+npm run build                        # bundle the TypeScript into dist/
 anvil --fork-url https://ethereum-sepolia-rpc.publicnode.com --chain-id 11155111 &
 ./scripts/story.sh                   # setup, then decide, approve, execute, decide again
 node dist/server.mjs                 # the four screens at http://localhost:4173
 ```
 
-Keys: `secrets/agent.json` and `secrets/owner.json`, made with `cast wallet new --json`. They are git-ignored. On a fork the agent wallet is funded by anvil. On Sepolia it needs a little Sepolia ETH; set `EXEC_RPC` to a Sepolia RPC.
+The keys are git-ignored. On a fork, anvil funds the agent wallet. On Sepolia, the agent wallet needs about 0.05 Sepolia ETH from a faucet; set `EXEC_RPC` to a Sepolia RPC. A fork of the public Sepolia RPC only serves recent state, so start a fresh `anvil` before each run.
 
 Owner settings live in `policy.json`: the owner address, the smallest net gain worth a move, and the horizon.
 
-Tests: `node node_modules/tsx/dist/cli.mjs --test test/*.test.ts`.
+Tests: `npm test`.
 
 ## How the numbers are made
 
-- **Fees.** Every `Swap` on the mainnet ETH/USDC 0.05% v4 pool in the last 7,200 blocks (about 24 hours; public RPCs serve about this much history). Each swap's tick is kept as an offset from the window's start and replayed from today's price. A range earns a swap's LP fee in proportion to its share of active liquidity while the price is inside it. The LP fee excludes the protocol's cut, which this pool charges (125 pips of the 625 in each `Swap` event).
-- **Swap.** The amount that brings the token mix to the new range's ratio, quoted on mainnet at one block. Cost is the quote against the pool's mid price.
+- **Fees.** Every `Swap` on the mainnet ETH/USDC 0.05% v4 pool in the last 7,200 blocks (about 24 hours; public RPCs serve about this much history). Each swap's tick is kept as an offset from the window's start and replayed from today's price, once as it happened and once mirrored. The two are averaged, so the projection keeps the day's volatility and volume without betting that its trend repeats. A range earns a swap's LP fee in proportion to its share of active liquidity while the price is inside it. The LP fee excludes the protocol's cut, which this pool charges (125 pips of the 625 in each `Swap` event).
+- **Swap.** The amount that brings the token mix to the new range's ratio, quoted at one mainnet block on the v4 and v3 ETH/USDC 0.05% pools. The better quote is used, and its cost is measured against that pool's own price at the same block.
 - **Gas.** `eth_estimateGas` for the real move on the execution chain, plus the quoter's gas figure for the swap, at the live mainnet gas price.
 
 ## Limits, stated plainly
 
-- The projection assumes the next 24 hours move like the last 24. It is a replay, not a forecast.
+- The projection assumes the next 24 hours are as volatile and as busy as the last 24. It is a replay, not a forecast.
 - Fee share uses each swap's reported active liquidity, even when a swap crossed ticks with different liquidity on the way.
 - On Sepolia the swap is priced on mainnet, not executed. The agent wallet's own test tokens stand in for it, and each receipt records the top-up.
 - The demo owner key sits on the same machine. In use, the owner signs on their own device.
