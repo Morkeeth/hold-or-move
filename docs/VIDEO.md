@@ -24,7 +24,7 @@ Shot: screen 3, press Approve. Screen 4, then the Sepolia explorer tab with the 
 
 **5 · Then it holds (1:40 to 2:00)**
 Shot: Check again on the new position. Screen 2 shows Hold.
-> And the next check says hold. Most of the time, that is the right answer. This agent knows when to hold.
+> And the next check says hold. There is nothing left to gain. This agent knows when to hold.
 
 ## Shot list
 

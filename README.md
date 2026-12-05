@@ -1,8 +1,8 @@
 # Hold or Move
 
-An agent for a Uniswap v4 liquidity position. It tells the owner whether moving the position pays for itself, and most of the time the answer is to hold.
+An agent for a Uniswap v4 liquidity position. It tells the owner whether moving the position pays for itself, and holds when it does not.
 
-A concentrated position earns fees only while the price is inside its range. When the price leaves, the obvious move is to re-centre. That move has a cost: a swap to fix the token mix, and gas for the transaction. Sometimes the fees it adds are worth it. Often they are not. This agent prices both sides before anything happens.
+A concentrated position earns fees only while the price is inside its range. When the price leaves, the obvious move is to re-centre. That move has a cost: a swap to fix the token mix, and gas for the transaction. Sometimes the fees it adds are worth it, sometimes not. This agent prices both sides before anything happens.
 
 ## What it does
 
@@ -40,6 +40,12 @@ anvil --fork-url https://ethereum-sepolia-rpc.publicnode.com --chain-id 11155111
 node dist/server.mjs                 # the four screens at http://localhost:4173
 ```
 
+If mainnet gas is very high, every position says HOLD and the story stops there. To see the full path on a fork anyway (MOVE, approve, execute, check again): `GAS_GWEI_OVERRIDE=2 ./scripts/story.sh`. Setup places position A above the last day's largest price swing, so holding it earns nothing.
+
+Tests: `npm test`.
+
+### Details
+
 Settings, all optional:
 
 | Variable | Default | What it sets |
@@ -51,8 +57,6 @@ Settings, all optional:
 
 Another anvil port: `anvil --port 8546 ...`, then `EXEC_RPC=http://127.0.0.1:8546 ./scripts/story.sh`.
 
-**HOLD is the usual answer.** Setup places position A above the last day's largest price swing, so holding it earns nothing. When mainnet gas is very high, even A says HOLD and the story stops there. To see the full path on a fork anyway (MOVE, approve, execute, check again): `GAS_GWEI_OVERRIDE=2 ./scripts/story.sh`.
-
 `npm run keys` writes your new owner address into `policy.json`, so git shows it as changed. That is expected.
 
 The keys are git-ignored. On a fork, anvil funds the agent wallet. On Sepolia, the agent wallet needs about 0.05 Sepolia ETH from a faucet; set `EXEC_RPC` to a Sepolia RPC. A fork of the public Sepolia RPC only serves recent state, so start a fresh `anvil` before each run.
@@ -62,8 +66,6 @@ The Sepolia run is one command: `scripts/sepolia.sh`. It waits until the agent w
 To check one position on a timer and stop at the first MOVE: `scripts/watch.sh <tokenId> [minutes]`. Every check is saved and shows in the app's Checks list.
 
 Owner settings live in `policy.json`: the owner address, the smallest net gain worth a move, and the horizon.
-
-Tests: `npm test`.
 
 ## How the numbers are made
 

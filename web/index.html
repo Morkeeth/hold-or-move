@@ -26,7 +26,7 @@
   h1 { font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 36px; }
   .verdict { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
   .verdict.move { color: var(--blue); }
-  .big { font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
+  .big { font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; font-feature-settings: "tnum"; }
   .big.neg { color: var(--ink); }
   .under { color: var(--mute); font-size: 14px; margin: 8px 0 36px; }
   .reason { font-size: 17px; margin-bottom: 36px; max-width: 30em; }
@@ -126,13 +126,13 @@ function positionsList() {
   return [...ids].filter((id) => !burned.has(id) || id === view.tokenId);
 }
 function label(id) {
-  const v = latestFor(id)?.position.valueUsd ?? state.deployment?.positions?.find((p) => p.tokenId === id)?.usd;
+  const v = (id === view.tokenId ? view.receipt?.position?.valueUsd : null) ?? latestFor(id)?.position.valueUsd ?? state.deployment?.positions?.find((p) => p.tokenId === id)?.usd;
   return v ? usd(v, 0) : "#" + id;
 }
 function latestFor(id) { return state.receipts.find((r) => r.position.tokenId === id); }
 
 function nav() {
-  $("#nav").innerHTML = positionsList().map((id) =>
+  $("#nav").innerHTML = `<span>Positions</span>` + positionsList().map((id) =>
     `<button aria-current="${id === view.tokenId}" onclick="pick('${id}')">${label(id)}</button>`).join("") +
     (state.live ? "" : `<span>recorded run</span>`);
 }
@@ -158,7 +158,7 @@ function rail(r, { showNext: wantNext = false, range = null } = {}) {
     <div class="band now" style="left:${x(now.lo)}%;width:${x(now.hi) - x(now.lo)}%"></div>
     ${showNext ? `<div class="band next" style="left:${x(next.lo)}%;width:${x(next.hi) - x(next.lo)}%"></div>` : ""}
     <div class="price" style="left:${x(p)}%"></div>
-    <div class="tag top num" style="left:${x(p)}%">ETH ${price(p)}</div>
+    <div class="tag top" style="left:${x(p)}%">ETH <span class="num">${price(p)}</span></div>
     <div class="tag bottom num" style="left:${x(now.lo)}%">${price(now.lo)}</div>
     <div class="tag bottom num" style="left:${x(now.hi)}%">${price(now.hi)}</div>
   </div>`;
@@ -167,12 +167,12 @@ function rail(r, { showNext: wantNext = false, range = null } = {}) {
 // Every check on this position, newest first: the decision changes when gas or price changes.
 function history(id) {
   const rows = state.receipts.filter((r) => r.position.tokenId === id);
-  if (rows.length === 0) return "";
+  if (rows.length === 0 || !state.live) return ""; // the recorded run tells its story in order
   return `<p class="meta">Checks</p><ul class="history">${rows.map((r) => {
     const move = r.decision.verdict === "MOVE";
     const t = new Date(r.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const n = r.decision.netUsd;
-    return `<li><span class="t num">${t}</span><span class="${move ? "m" : ""}">${move ? "Move" : "Hold"}</span><span class="g num">gas ${Math.round(r.gas.gwei)} gwei</span><span class="num">${move || n >= 0 ? signed(n) : usd(-n) + " kept"}</span></li>`;
+    return `<li><span class="t num">${t}</span><span class="${move ? "m" : ""}">${move ? "Move" : "Hold"}</span><span class="g">gas <span class="num">${Math.round(r.gas.gwei)}</span> gwei</span><span class="num">${move || n >= 0 ? signed(n) : usd(-n) + " kept"}</span></li>`;
   }).join("")}</ul>`;
 }
 
@@ -206,9 +206,9 @@ const screens = {
     const w = (v) => Math.max(0.5, (Math.max(0, v) / m) * 100);
     return `<p class="meta">Position #${r.position.tokenId} · next 24 hours</p>
       <p class="verdict ${move ? "move" : ""}">${move ? "Move" : "Hold"}</p>
-      <p class="big num">${move || d.netUsd >= 0 ? signed(d.netUsd) : usd(-d.netUsd)}</p>
+      <p class="big">${move || d.netUsd >= 0 ? signed(d.netUsd) : usd(-d.netUsd)}</p>
       <p class="under">${move ? "more than holding, after swap and gas" : d.netUsd >= 0 ? `below your minimum of ${usd(r.policy.minNetUsd)}` : "kept by not moving"}</p>
-      <p class="reason">${esc(d.reason)}</p>
+      <p class="reason">${move ? `Clears your floor of ${usd(r.policy.minNetUsd)}.` : esc(d.reason)}</p>
       <div class="scale">
         <span class="k">Hold earns</span><div class="bar cost" style="width:${w(r.hold.feesUsd)}%"></div><span class="v num">${usd(r.hold.feesUsd)}</span>
         <span class="k">Move earns</span><div class="bar gain" style="width:${w(r.move.feesUsd)}%"></div><span class="v num">${usd(r.move.feesUsd)}</span>
