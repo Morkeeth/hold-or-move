@@ -39,7 +39,7 @@ forge build                          # test token for the demo pool
 npm run build                        # bundle the TypeScript into dist/
 anvil --fork-url https://ethereum-sepolia-rpc.publicnode.com --chain-id 11155111 &
 ./scripts/story.sh                   # setup, then decide, approve, execute, decide again
-node dist/server.mjs                 # the four screens at http://localhost:4173
+node dist/server.mjs                 # the app at http://localhost:4173
 ```
 
 If mainnet gas is very high, every position says HOLD and the story stops there. To see the full path on a fork anyway (MOVE, approve, execute, check again): `GAS_GWEI_OVERRIDE=2 ./scripts/story.sh`. Setup places position A above the last day's largest price swing, so holding it earns nothing.
