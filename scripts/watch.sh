@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check one position on a timer and stop at the first MOVE. Every check is kept as a receipt.
+# Check one position on a timer and stop at the first MOVE. Every check is saved.
 # Usage: scripts/watch.sh <tokenId> [minutes between checks, default 10] [max hours, default 8]
 # Exits 0 at the first MOVE, 1 when the time runs out or the move cannot be sent.
 cd "$(dirname "$0")/.."

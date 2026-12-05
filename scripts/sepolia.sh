@@ -2,7 +2,7 @@
 # The Sepolia run, in one command. Waits until the agent wallet holds Sepolia ETH, then:
 # setup, decide on A and B; if A says MOVE: approve, execute, check again.
 # If A says HOLD (gas too high), it checks A every 10 minutes and finishes the move the first time it says MOVE.
-# Ends by freezing the run into web/demo.json for the judge page.
+# Ends by freezing the run into web/demo.json for the demo page.
 # Usage: scripts/sepolia.sh            (SEPOLIA_RPC overrides the public RPC)
 set -e
 cd "$(dirname "$0")/.."
@@ -34,4 +34,4 @@ if [ "$MOVED" != 1 ]; then
   else echo "$(date +%H:%M) no MOVE within 8 hours; freezing the HOLD run as it is"; fi
 fi
 node scripts/freeze.mjs sepolia
-echo "$(date +%H:%M) done. Judge page data: web/demo.json"
+echo "$(date +%H:%M) done. Demo page data: web/demo.json"

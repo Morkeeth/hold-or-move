@@ -11,5 +11,3 @@ deployments/fork.json
 dist/
 receipts/archive/
 deployments/*.old
-docs/VIDEO.md
-docs/SUBMISSION.md

@@ -1,6 +1,6 @@
 # Feedback for Uniswap
 
-Written while building Hold or Move on Uniswap v4 (PositionManager on Sepolia, PoolManager, StateView and quoters on mainnet), 4 and 5 December 2026. Each item is something we hit, with what would have saved time.
+Written while building Hold or Move on Uniswap v4 (PositionManager on Sepolia, PoolManager, StateView and quoters on mainnet), 4 December 2026. Each item is something we hit, with what would have saved time.
 
 ## What worked well
 
