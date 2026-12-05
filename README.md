@@ -9,7 +9,7 @@ A concentrated position earns fees only while the price is inside its range. Whe
 1. **Reads the position.** It reads the range, liquidity and pool price through the v4 PositionManager and StateView.
 2. **Prices hold against one move.** The move keeps the same width, centred on today's price. Both ranges are replayed against the last 24 hours of real ETH/USDC swaps on Ethereum mainnet. The swap the move needs is quoted at the position's real size. Gas is estimated for the real transaction.
 3. **Decides.** It decides MOVE only if the extra fees, minus the swap and gas, clear a floor the owner sets. Otherwise it decides HOLD and says which cost decided it.
-4. **Asks, then acts.** For a MOVE, the owner signs the exact transaction (EIP-712 over the calldata hash, a cost cap and a deadline). The agent re-prices gas, refuses if the cost now exceeds the cap, sends one PositionManager call that closes the old range and opens the new one, then reports quoted against mined cost.
+4. **Asks, then acts.** For a MOVE, the owner signs the exact transaction (EIP-712 over the exact calldata, a cost cap and a deadline). The agent re-prices gas, refuses if the cost now exceeds the cap, sends one PositionManager call that closes the old range and opens the new one, then reports quoted against mined cost.
 
 The screen shows one number: what the move earns over holding after swap and gas, or what holding keeps.
 
@@ -47,7 +47,7 @@ Settings, all optional:
 | `EXEC_RPC` | `http://127.0.0.1:8545` | The chain the agent acts on: your anvil fork, or a Sepolia RPC |
 | `MAINNET_RPC` | publicnode | Where the swaps, quotes and gas price are read |
 | `PORT` | `4173` | The app's port |
-| `GAS_GWEI_OVERRIDE` | none | Fork only. Prices gas by hand so you can see a MOVE; the receipt and screen say so |
+| `GAS_GWEI_OVERRIDE` | none | Fork only. Prices gas by hand so you can see a MOVE; the saved record and the screen say so |
 
 Another anvil port: `anvil --port 8546 ...`, then `EXEC_RPC=http://127.0.0.1:8546 ./scripts/story.sh`.
 
@@ -59,7 +59,7 @@ The keys are git-ignored. On a fork, anvil funds the agent wallet. On Sepolia, t
 
 The Sepolia run is one command: `scripts/sepolia.sh`. It waits until the agent wallet holds 0.02 Sepolia ETH, then sets up, decides, and finishes the move the first time A says MOVE. It freezes the run into `web/demo.json`.
 
-To check one position on a timer and stop at the first MOVE: `scripts/watch.sh <tokenId> [minutes]`. Every check is kept as a receipt and shows in the app's Checks list.
+To check one position on a timer and stop at the first MOVE: `scripts/watch.sh <tokenId> [minutes]`. Every check is saved and shows in the app's Checks list.
 
 Owner settings live in `policy.json`: the owner address, the smallest net gain worth a move, and the horizon.
 
@@ -75,7 +75,7 @@ Tests: `npm test`.
 
 - The projection assumes the next 24 hours are as volatile and as busy as the last 24. It is a replay, not a forecast.
 - Fee share uses each swap's reported active liquidity, even when a swap crossed ticks with different liquidity on the way.
-- On Sepolia the swap is priced on mainnet, not executed. The agent wallet's own test tokens stand in for it, and each receipt records the top-up.
+- On Sepolia the swap is priced on mainnet, not executed. The agent wallet's own test tokens stand in for it, and each saved record notes the top-up.
 - It compares fees, not price exposure. The two ranges hold different amounts of ETH, so their value moves differently with the price. That difference is not in the number.
 - The swap is quoted once, at decision time, and is not re-quoted at send time. The cost cap re-checks gas only.
 - It is built for ETH/USDC. It refuses pools whose tokens are not 18 and 6 decimals, but does not check token identity.
