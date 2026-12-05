@@ -57,6 +57,8 @@ Another anvil port: `anvil --port 8546 ...`, then `EXEC_RPC=http://127.0.0.1:854
 
 The keys are git-ignored. On a fork, anvil funds the agent wallet. On Sepolia, the agent wallet needs about 0.05 Sepolia ETH from a faucet; set `EXEC_RPC` to a Sepolia RPC. A fork of the public Sepolia RPC only serves recent state, so start a fresh `anvil` before each run.
 
+The Sepolia run is one command: `scripts/sepolia.sh`. It waits until the agent wallet holds 0.02 Sepolia ETH, then sets up, decides, and finishes the move the first time A says MOVE. It freezes the run into `web/demo.json`.
+
 To check one position on a timer and stop at the first MOVE: `scripts/watch.sh <tokenId> [minutes]`. Every check is kept as a receipt and shows in the app's Checks list.
 
 Owner settings live in `policy.json`: the owner address, the smallest net gain worth a move, and the horizon.
