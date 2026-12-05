@@ -56,6 +56,8 @@
   .history li:last-child { border-bottom: 1px solid var(--line); }
   .history .t, .history .g { color: var(--mute); }
   .history .m { color: var(--blue); }
+  details.src summary { cursor: pointer; font-size: 13px; }
+  details.src p { margin: 8px 0 0; }
   .src { font-size: 12.5px; color: var(--mute); line-height: 1.5; border-top: 1px solid var(--line); padding-top: 14px; margin-top: auto; }
   .src a, .link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .actions { display: flex; gap: 18px; align-items: center; margin: 8px 0 40px; }
@@ -68,7 +70,7 @@
   .screen { animation: in 260ms ease-out; }
   @keyframes in { from { transform: translateY(6px); } to { transform: none; } }
   @media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
-  @media (max-width: 420px) { h1 { font-size: 26px; } .big { font-size: 54px; } header { margin-bottom: 40px; } header nav { gap: 12px; font-size: 13px; } header nav > span:first-child { display: none; } }
+  @media (max-width: 420px) { h1 { font-size: 26px; } .big { font-size: 54px; } header { margin-bottom: 40px; } header nav { gap: 12px; font-size: 13px; } }
 </style>
 </head>
 <body>
@@ -132,7 +134,7 @@ function letter(id) {
   const p = state.deployment?.positions?.find((p) => p.tokenId === id);
   if (p) return p.label;
   const from = state.receipts.find((r) => r.execution?.newTokenId === id);
-  return from ? letter(from.position.tokenId) + " moved" : "";
+  return from ? letter(from.position.tokenId) + "2" : ""; // A2: position A after its move
 }
 function label(id) {
   const v = (id === view.tokenId ? view.receipt?.position?.valueUsd : null) ?? latestFor(id)?.position.valueUsd ?? state.deployment?.positions?.find((p) => p.tokenId === id)?.usd;
@@ -190,7 +192,7 @@ function sources(r) {
   const w = r.market.window;
   const gap = Math.abs(r.market.execUsd / r.market.ethUsd - 1);
   const gapNote = gap > 0.01 ? ` The test pool's price is ${(gap * 100).toFixed(1)}% away from mainnet (${price(r.market.ethUsd)}).` : "";
-  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price in both directions, so the last day's trend is not assumed to repeat. Swap: ${r.swap.costUsd > 0 ? `${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}.` : "none needed."} Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei ${r.gas.source && r.gas.source !== "mainnet, live" ? "(set by hand for testing)" : "mainnet"}. The position lives on ${esc(chainName(r))}.${gapNote}</p>`;
+  return `<details class="src"><summary>How this is priced</summary><p>Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price in both directions, so the last day's trend is not assumed to repeat. Swap: ${r.swap.costUsd > 0 ? `${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}.` : "none needed."} Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei ${r.gas.source && r.gas.source !== "mainnet, live" ? "(set by hand for testing)" : "mainnet"}. The position lives on ${esc(chainName(r))}.${gapNote}</p></details>`;
 }
 
 const screens = {
@@ -245,7 +247,7 @@ const screens = {
       </dl>
       <div class="actions"><button class="go blue" onclick="doApprove()" ${view.busy ? "disabled" : ""}>Approve</button>
         <button class="quiet" onclick="go('decision')">Not now</button><span class="status">${esc(view.busy)}</span></div>
-      <p class="src">You sign this exact move. The agent cannot change the range, the size or the limit, and it refuses to send after the time above. One transaction to the Uniswap v4 PositionManager closes the old range and opens the new one.</p>`;
+      <details class="src"><summary>What you sign</summary><p>You sign this exact move. The agent cannot change the range, the size or the limit, and it refuses to send after the time above. One transaction to the Uniswap v4 PositionManager closes the old range and opens the new one.</p></details>`;
   },
   mined(r) {
     const e = r.execution, c = r.reconcile;
@@ -256,13 +258,11 @@ const screens = {
       <dl>
         <dt>Cost, quoted</dt><dd class="num">${usd(c.costQuotedUsd)}</dd>
         <dt>Cost, with mined gas</dt><dd class="num">${usd(c.costMinedUsd)}</dd>
-        <dt>Gas, quoted</dt><dd class="num">${Number(c.gasUnitsQuoted).toLocaleString()}</dd>
-        <dt>Gas, mined</dt><dd class="num">${Number(c.gasUnitsMined).toLocaleString()}</dd>
         <dt>Range as signed</dt><dd>${c.rangeMatches ? "yes" : "no"}</dd>
       </dl>
       <div class="actions"><button class="go" onclick="pick('${e.newTokenId}')">Check again</button>
         ${r.chain.fork ? `<span class="status num">${short(e.tx)}</span>` : `<a class="link" href="${r.chain.explorer}/tx/${e.tx}" target="_blank" rel="noopener">View transaction</a>`}</div>
-      <p class="src">Mined cost uses the gas this transaction actually used, priced at mainnet gas, plus the quoted swap. On ${esc(chainName(r))} the swap is priced, not executed.</p>`;
+      <details class="src"><summary>How the cost is counted</summary><p>Mined cost uses the gas this transaction actually used, priced at mainnet gas, plus the quoted swap. On ${esc(chainName(r))} the swap is priced, not executed.</p></details>`;
   },
 };
 

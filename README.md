@@ -13,7 +13,7 @@ A concentrated position earns fees only while the price is inside its range. Whe
 3. **Decides.** It decides MOVE only if the extra fees, minus the swap and gas, clear a floor the owner sets. Otherwise it decides HOLD and says which cost decided it.
 4. **Asks, then acts.** For a MOVE, the owner signs the exact transaction (EIP-712 over the exact calldata, a cost cap and a deadline). The agent re-prices gas, refuses if the cost now exceeds the cap, sends one PositionManager call that closes the old range and opens the new one, then reports quoted against mined cost.
 
-The screen shows one number: what the move earns over holding after swap and gas, or what holding keeps.
+The screen leads with one number: what the move earns over holding after swap and gas, or what holding keeps.
 
 ## Where Uniswap is used
 
@@ -95,7 +95,7 @@ From reading each project's code:
 - [LPlens](https://github.com/JeanBaptisteDurand/Open_Agent_2026) diagnoses a position and previews a migration, but does not execute it.
 - [ALMA](https://github.com/yanisepfl/alma) re-ranges a position once it leaves its range, and [Moai](https://github.com/0xpochita/moai) moves it into a vault. Neither projects the fees a move adds and sets them against the move's full cost, swap included.
 
-This agent prices the move before it happens, nets out gas and a size-true swap quote, and often decides to hold. After a move it reconciles the quoted cost against the mined cost.
+This agent prices the move before it happens, nets out gas and a size-true swap quote and holds when the move does not pay. After a move it reconciles the quoted cost against the mined cost.
 
 ## Feedback for Uniswap
 

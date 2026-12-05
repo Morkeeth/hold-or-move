@@ -1,6 +1,6 @@
 # Feedback for Uniswap
 
-Written while building Hold or Move on Uniswap v4 (PositionManager on Sepolia, PoolManager, StateView and quoters on mainnet), 4 to 6 December 2026. Each item is something we hit, with what would have saved time.
+Written while building Hold or Move on Uniswap v4 (PositionManager on Sepolia, PoolManager, StateView and quoters on mainnet), 4 and 5 December 2026. Each item is something we hit, with what would have saved time.
 
 ## What worked well
 
@@ -11,7 +11,7 @@ Written while building Hold or Move on Uniswap v4 (PositionManager on Sepolia, P
 
 ## Where we lost time
 
-1. **The `Swap` event's `fee` includes the protocol fee.** On the mainnet ETH/USDC 0.05% pool every event reports 625 pips, while the pool's LP fee is 500. We only noticed when a cold review compared the two. A fee replay that trusts the event overstates LP income by about 25%. A line in the event docs saying "fee = protocol fee plus LP fee, combined" and the formula would prevent this.
+1. **The `Swap` event's `fee` includes the protocol fee.** On the mainnet ETH/USDC 0.05% pool every event reports 625 pips, while the pool's LP fee is 500. We only noticed when we compared the two. A fee replay that trusts the event overstates LP income by about 25%. A line in the event docs saying "fee = protocol fee plus LP fee, combined" and the formula would prevent this.
 2. **The sign convention of `Swap` amounts changed from v3.** In v4 the amounts are the swapper's deltas: negative is what the swapper paid in. In v3 they are the pool's. We confirmed it from data (the token0 amount was negative on all 2,625 swaps that moved the price down). One sentence in the event docs would settle it.
 3. **Action parameters are only defined in Solidity.** Encoding `MINT_POSITION` or `BURN_POSITION` from TypeScript meant reading `Actions.sol` and `CalldataDecoder.sol`. A published table of action codes with ABI parameter types, or a small typed encoder in a viem-friendly package, would make agent builders faster.
 4. **`PositionInfo` packing.** Getting a position's ticks from `getPoolAndPositionInfo` requires the bit layout in `PositionInfoLibrary.sol` (ticks at bits 8 and 32, a 25-byte truncated pool id). A view that returns the ticks directly would help agents.
