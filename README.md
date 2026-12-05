@@ -1,5 +1,7 @@
 # Hold or Move
 
+![The decision screen: move, $124.05 more than holding after swap and gas](docs/decision.png)
+
 An agent for a Uniswap v4 liquidity position. It tells the owner whether moving the position pays for itself, and holds when it does not.
 
 A concentrated position earns fees only while the price is inside its range. When the price leaves, the obvious move is to re-centre. That move has a cost: a swap to fix the token mix, and gas for the transaction. Sometimes the fees it adds are worth it, sometimes not. This agent prices both sides before anything happens.
@@ -85,6 +87,9 @@ Owner settings live in `policy.json`: the owner address, the smallest net gain w
 - The agent wallet holds the position NFT in this demo. The signature is checked by the agent, not by a contract.
 
 ## Prior work, and what is different
+
+From reading each project's code:
+
 
 - [Mandate](https://github.com/LikemDzokoto/mandate) grades a curator's move against doing nothing, after the move, inside its own hook vault.
 - [LPlens](https://github.com/JeanBaptisteDurand/Open_Agent_2026) diagnoses a position and previews a migration, but does not execute it.

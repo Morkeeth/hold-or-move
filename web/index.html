@@ -14,6 +14,7 @@
   }
   * { box-sizing: border-box; margin: 0; }
   html, body { background: var(--ground); color: var(--ink); font: 400 16px/1.45 Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+  .nw { white-space: nowrap; }
   .num { font-family: "Geist Mono", monospace; font-feature-settings: "tnum"; }
   main { max-width: 560px; margin: 0 auto; padding: 28px 22px 48px; min-height: 100dvh; display: flex; flex-direction: column; }
   header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px 20px; margin-bottom: 56px; font-size: 14px; }
@@ -125,9 +126,18 @@ function positionsList() {
   const burned = new Set(state.receipts.filter((r) => r.status === "MINED").map((r) => r.position.tokenId));
   return [...ids].filter((id) => !state.live || !burned.has(id) || id === view.tokenId); // the recorded run keeps every position
 }
+function chainName(r) { return r.chain.name.replace(" (anvil)", ""); }
+// A and B from setup; a moved position keeps its letter.
+function letter(id) {
+  const p = state.deployment?.positions?.find((p) => p.tokenId === id);
+  if (p) return p.label;
+  const from = state.receipts.find((r) => r.execution?.newTokenId === id);
+  return from ? letter(from.position.tokenId) + " moved" : "";
+}
 function label(id) {
   const v = (id === view.tokenId ? view.receipt?.position?.valueUsd : null) ?? latestFor(id)?.position.valueUsd ?? state.deployment?.positions?.find((p) => p.tokenId === id)?.usd;
-  return v ? usd(v, 0) : "#" + id;
+  const l = letter(id);
+  return (l ? l + " " : "") + (v ? usd(v, 0) : "#" + id);
 }
 function latestFor(id) { return state.receipts.find((r) => r.position.tokenId === id); }
 
@@ -180,7 +190,7 @@ function sources(r) {
   const w = r.market.window;
   const gap = Math.abs(r.market.execUsd / r.market.ethUsd - 1);
   const gapNote = gap > 0.01 ? ` The test pool's price is ${(gap * 100).toFixed(1)}% away from mainnet (${price(r.market.ethUsd)}).` : "";
-  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price in both directions, so the last day's trend is not assumed to repeat. Swap: ${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}. Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei ${r.gas.source && r.gas.source !== "mainnet, live" ? "(set by hand for testing)" : "mainnet"}. The position lives on ${esc(r.chain.name)}.${gapNote}</p>`;
+  return `<p class="src">Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price in both directions, so the last day's trend is not assumed to repeat. Swap: ${r.swap.costUsd > 0 ? `${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}.` : "none needed."} Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei ${r.gas.source && r.gas.source !== "mainnet, live" ? "(set by hand for testing)" : "mainnet"}. The position lives on ${esc(chainName(r))}.${gapNote}</p>`;
 }
 
 const screens = {
@@ -225,7 +235,7 @@ const screens = {
   approve(r) {
     const p = r.plan, ex = new Date(p.deadline * 1000);
     return `<p class="meta">Owner approval · position #${r.position.tokenId}</p>
-      <h1>Move ${usd(r.position.valueUsd, 0)} to ${price(r.move.lowUsd)} – ${price(r.move.highUsd)}?</h1>
+      <h1>Move ${usd(r.position.valueUsd, 0)} to <span class="nw">${price(r.move.lowUsd)} – ${price(r.move.highUsd)}?</span></h1>
       <dl>
         <dt>Closes</dt><dd>position #${r.position.tokenId}</dd>
         <dt>Opens</dt><dd>same width, centred on ${price(r.market.execUsd)}</dd>
@@ -240,8 +250,8 @@ const screens = {
   mined(r) {
     const e = r.execution, c = r.reconcile;
     const range = { lo: usdAtTick(e.newTickLower), hi: usdAtTick(e.newTickUpper) };
-    return `<p class="meta">Mined · block ${Number(e.block).toLocaleString()} · ${esc(r.chain.name)}</p>
-      <h1>Moved to ${price(range.lo)} – ${price(range.hi)}.</h1>
+    return `<p class="meta">Mined · block ${Number(e.block).toLocaleString()} · ${esc(chainName(r))}</p>
+      <h1>Moved to <span class="nw">${price(range.lo)} – ${price(range.hi)}.</span></h1>
       ${rail(r, { range })}
       <dl>
         <dt>Cost, quoted</dt><dd class="num">${usd(c.costQuotedUsd)}</dd>
@@ -252,7 +262,7 @@ const screens = {
       </dl>
       <div class="actions"><button class="go" onclick="pick('${e.newTokenId}')">Check again</button>
         ${r.chain.fork ? `<span class="status num">${short(e.tx)}</span>` : `<a class="link" href="${r.chain.explorer}/tx/${e.tx}" target="_blank" rel="noopener">View transaction</a>`}</div>
-      <p class="src">Mined cost uses the gas this transaction actually used, priced at mainnet gas, plus the quoted swap. On ${esc(r.chain.name)} the swap is priced, not executed.</p>`;
+      <p class="src">Mined cost uses the gas this transaction actually used, priced at mainnet gas, plus the quoted swap. On ${esc(chainName(r))} the swap is priced, not executed.</p>`;
   },
 };
 

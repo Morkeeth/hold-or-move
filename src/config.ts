@@ -3,7 +3,7 @@ import type { Address, Hex } from "viem";
 
 export const MAINNET_RPC = process.env.MAINNET_RPC ?? "https://ethereum-rpc.publicnode.com";
 export const SEPOLIA_RPC = process.env.SEPOLIA_RPC ?? "https://ethereum-sepolia-rpc.publicnode.com";
-/** Where the move is executed: a Sepolia fork (anvil) or Sepolia itself. */
+/** Where the move is executed: a local Sepolia fork or Sepolia itself. */
 export const EXEC_RPC = process.env.EXEC_RPC ?? "http://127.0.0.1:8545";
 
 export const MAINNET = {

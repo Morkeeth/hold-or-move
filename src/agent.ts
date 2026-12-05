@@ -141,7 +141,7 @@ export async function decideFor(tokenId: bigint) {
   const receipt: any = {
     id, createdAt: new Date().toISOString(),
     status: d.verdict === "MOVE" ? "AWAITING_APPROVAL" : "HOLD",
-    chain: { name: isFork ? "Sepolia fork (anvil)" : "Sepolia", id: SEPOLIA.chainId, fork: isFork, explorer: SEPOLIA.explorer },
+    chain: { name: isFork ? "Sepolia fork" : "Sepolia", id: SEPOLIA.chainId, fork: isFork, explorer: SEPOLIA.explorer },
     policy,
     position: {
       tokenId: tokenId.toString(), owner: pos.owner, poolId: poolIdOf(pos.key), tickLower: pos.tl, tickUpper: pos.tu,
