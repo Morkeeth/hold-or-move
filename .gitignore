@@ -9,3 +9,4 @@ receipts/*.json
 !receipts/demo-*.json
 deployments/fork.json
 dist/
+receipts/archive/

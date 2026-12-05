@@ -51,7 +51,7 @@ Settings, all optional:
 
 Another anvil port: `anvil --port 8546 ...`, then `EXEC_RPC=http://127.0.0.1:8546 ./scripts/story.sh`.
 
-**HOLD is the usual answer.** When mainnet gas is high, both positions say HOLD and the story stops there. To see the full path on a fork (MOVE, approve, execute, check again): `GAS_GWEI_OVERRIDE=2 ./scripts/story.sh`.
+**HOLD is the usual answer.** Setup places position A above the last day's largest price swing, so holding it earns nothing. When mainnet gas is very high, even A says HOLD and the story stops there. To see the full path on a fork anyway (MOVE, approve, execute, check again): `GAS_GWEI_OVERRIDE=2 ./scripts/story.sh`.
 
 `npm run keys` writes your new owner address into `policy.json`, so git shows it as changed. That is expected.
 

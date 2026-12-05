@@ -9,6 +9,7 @@ import {
 } from "../src/chain.ts";
 import { SEPOLIA, MAINNET, EXEC_RPC } from "../src/config.ts";
 import { mainnetSlot0 } from "../src/market.ts";
+import { fetchWindow } from "../src/replay.ts";
 import { alignDown, amountsFor, liquidityForUsd, tickForUsd, usdPerEth, priceAt } from "../src/math.ts";
 
 const DEPLOY = "deployments/sepolia.json";
@@ -86,7 +87,13 @@ async function mintPosition(label: string, usd: number, tl: number, tu: number) 
   return { label, tokenId: id.toString(), usd, tl, tu, tx: r.transactionHash };
 }
 const half = 500;
-const centreA = alignDown(Math.round(tickForUsd(usdPerEth(priceAt(tick)) * 1.15)), 10);
+// A sits above the largest swing of the last day, in either direction, so the replay (real path and mirror)
+// never reaches it: holding earns nothing, and the only question is whether moving pays.
+const w = await fetchWindow(1);
+const t0 = w.swaps[0].t;
+const swing = Math.max(...w.swaps.map((x) => Math.abs(x.t - t0)));
+const centreA = alignDown(tick + swing + half + 200, 10);
+log(`last day's largest swing: ${swing} ticks; position A starts ${centreA - half - tick} ticks above the price`);
 const A = await mintPosition("A", 20_000, centreA - half, centreA + half);
 const topB = alignDown(tick, 10) - 10;
 const B = await mintPosition("B", 5_000, topB - 2 * half, topB);
