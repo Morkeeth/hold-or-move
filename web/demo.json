@@ -1,45 +1,45 @@
 {
  "live": false,
- "frozenAt": "2026-12-05T00:27:53.128Z",
+ "frozenAt": "2026-12-05T01:29:54.883Z",
  "deployment": {
   "chainId": 11155111,
   "fork": true,
   "lp": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
-  "tWETH": "0x0c6edaE3515319aA1a0C9e76D24a406381b1E638",
-  "tUSDC": "0x138484aa528eA30B4914B48D545E56B2724C51dC",
+  "tWETH": "0x53619C8C046e8b5E7611054fCa91CA363009a0d1",
+  "tUSDC": "0x682b6B448F43B08382cE6f9AdC306B10d943e522",
   "poolKey": {
-   "currency0": "0x0c6edaE3515319aA1a0C9e76D24a406381b1E638",
-   "currency1": "0x138484aa528eA30B4914B48D545E56B2724C51dC",
+   "currency0": "0x53619C8C046e8b5E7611054fCa91CA363009a0d1",
+   "currency1": "0x682b6B448F43B08382cE6f9AdC306B10d943e522",
    "fee": 500,
    "tickSpacing": 10,
    "hooks": "0x0000000000000000000000000000000000000000"
   },
-  "initTick": -203763,
+  "initTick": -204024,
   "mainnetPoolId": "0x21c67e77068de97969ba93d4aab21826d33ca12bb9f565d8496e8fda8a82ca27",
   "positions": [
    {
     "label": "A",
-    "tokenId": "42945",
+    "tokenId": "42951",
     "usd": 20000,
-    "tl": -201160,
-    "tu": -200160,
-    "tx": "0x419579b1fa33e6739173c2f960f97f15e283f3d674d6bfb079009eb575a9f36e"
+    "tl": -201420,
+    "tu": -200420,
+    "tx": "0xfb4e0fc26d2e86d6bcba92496b2a7eed42e3ec58d291efe39d2e2efc6f24d125"
    },
    {
     "label": "B",
-    "tokenId": "42946",
+    "tokenId": "42952",
     "usd": 5000,
-    "tl": -204780,
-    "tu": -203780,
-    "tx": "0xf49f7e944e89c1441f7bbf684a9f42cb0a2679f00365e43b544917ed8e3c639e"
+    "tl": -205040,
+    "tu": -204040,
+    "tx": "0x1b24830ad8d5c42a53fde39665a88b453c8c34774af622e179d3a191b669b02a"
    }
   ],
-  "at": "2026-12-05T00:27:40.966Z"
+  "at": "2026-12-05T01:29:32.526Z"
  },
  "receipts": [
   {
-   "id": "2026-12-05T00-27-48-42946",
-   "createdAt": "2026-12-05T00:27:48.409Z",
+   "id": "2026-12-05T01-29-44-42952",
+   "createdAt": "2026-12-05T01:29:44.228Z",
    "status": "HOLD",
    "chain": {
     "name": "Sepolia fork (anvil)",
@@ -53,26 +53,26 @@
     "horizonHours": 24
    },
    "position": {
-    "tokenId": "42946",
+    "tokenId": "42952",
     "owner": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
-    "poolId": "0xc7c513e2f573473fa235af15954b9a64dd0a0ff7316f5b55602ed850ca6d46a2",
-    "tickLower": -204780,
-    "tickUpper": -203780,
-    "lowUsd": 1279.27,
-    "highUsd": 1413.81,
+    "poolId": "0x6d3731f32bfe0a2be0329ee7d28e94a4fc9e7b36c9fafa7fd4cd9c3d42544362",
+    "tickLower": -205040,
+    "tickUpper": -204040,
+    "lowUsd": 1246.44,
+    "highUsd": 1377.52,
     "valueUsd": 5000,
     "inRange": false,
     "eth": 0,
-    "usdc": 5000.000000000001
+    "usdc": 4999.999999999999
    },
    "market": {
     "source": "Uniswap v4 ETH/USDC 0.05%, Ethereum mainnet",
-    "ethUsd": 1416.55,
-    "mainnetTick": -203761,
-    "mainnetBlock": "26560378",
-    "execTick": -203763,
-    "execUsd": 1416.21,
-    "gasGwei": 18.533802024,
+    "ethUsd": 1350.18,
+    "mainnetTick": -204241,
+    "mainnetBlock": "26560688",
+    "execTick": -204024,
+    "execUsd": 1379.73,
+    "gasGwei": 11.774349113,
     "window": {
      "fromBlock": 26553000,
      "toBlock": 26560200,
@@ -84,55 +84,55 @@
     }
    },
    "hold": {
-    "feesUsd": 30.15,
-    "inRangeShare": 0.46584585420144686,
-    "ifTrendRepeats": 60.16,
-    "ifTrendReverses": 0.14
+    "feesUsd": 30.56,
+    "inRangeShare": 0.46605453533667224,
+    "ifTrendRepeats": 60.94,
+    "ifTrendReverses": 0.17
    },
    "move": {
-    "tickLower": -204270,
-    "tickUpper": -203270,
-    "lowUsd": 1346.2,
-    "highUsd": 1487.78,
-    "feesUsd": 39.31,
-    "inRangeShare": 0.8296466332776851,
-    "ifTrendRepeats": 40.36,
-    "ifTrendReverses": 38.25
+    "tickLower": -204530,
+    "tickUpper": -203530,
+    "lowUsd": 1311.65,
+    "highUsd": 1449.59,
+    "feesUsd": 39.77,
+    "inRangeShare": 0.8302726766833612,
+    "ifTrendRepeats": 40.65,
+    "ifTrendReverses": 38.89
    },
    "swap": {
     "sell": "USDC",
-    "amountIn": 2462.738342,
-    "receive": 1.7390870026511094,
-    "inUsd": 2462.74,
-    "outUsd": 2461.26,
-    "costUsd": 1.48,
-    "venue": "Uniswap v3 WETH/USDC 0.05%",
-    "quotedAtBlock": "26560378",
+    "amountIn": 2469.857269,
+    "receive": 1.8260390804927173,
+    "inUsd": 2469.86,
+    "outUsd": 2465.48,
+    "costUsd": 4.38,
+    "venue": "Uniswap v4 ETH/USDC 0.05%",
+    "quotedAtBlock": "26560688",
     "quotedOn": "Ethereum mainnet quoter, eth_call (not executed)",
     "executed": false
    },
    "gas": {
     "source": "mainnet, live",
     "estimated": true,
-    "moveUnits": "299410",
-    "swapUnits": "90013",
-    "gwei": 18.533802024,
-    "usd": 10.22,
+    "moveUnits": "304244",
+    "swapUnits": "63025",
+    "gwei": 11.774349113,
+    "usd": 5.84,
     "estimatedOn": "Sepolia fork"
    },
    "decision": {
     "verdict": "HOLD",
-    "gainUsd": 9.15,
-    "costUsd": 11.7,
-    "netUsd": -2.55,
-    "paybackHours": 30.68,
-    "reason": "Moving earns $9.15 more but costs $11.70, mostly gas ($10.22). Holding keeps $2.55."
+    "gainUsd": 9.21,
+    "costUsd": 10.22,
+    "netUsd": -1.01,
+    "paybackHours": 26.62,
+    "reason": "Moving earns $9.21 more but costs $10.22, mostly gas ($5.84). Holding keeps $1.01."
    },
    "plan": null
   },
   {
-   "id": "2026-12-05T00-27-47-42947",
-   "createdAt": "2026-12-05T00:27:47.475Z",
+   "id": "2026-12-05T01-29-43-42953",
+   "createdAt": "2026-12-05T01:29:43.111Z",
    "status": "HOLD",
    "chain": {
     "name": "Sepolia fork (anvil)",
@@ -146,26 +146,26 @@
     "horizonHours": 24
    },
    "position": {
-    "tokenId": "42947",
+    "tokenId": "42953",
     "owner": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
-    "poolId": "0xc7c513e2f573473fa235af15954b9a64dd0a0ff7316f5b55602ed850ca6d46a2",
-    "tickLower": -204270,
-    "tickUpper": -203270,
-    "lowUsd": 1346.2,
-    "highUsd": 1487.78,
-    "valueUsd": 19971.77,
+    "poolId": "0x6d3731f32bfe0a2be0329ee7d28e94a4fc9e7b36c9fafa7fd4cd9c3d42544362",
+    "tickLower": -204530,
+    "tickUpper": -203530,
+    "lowUsd": 1311.65,
+    "highUsd": 1449.59,
+    "valueUsd": 19968.76,
     "inRange": true,
-    "eth": 6.945657368562618,
-    "usdc": 10134.722144620391
+    "eth": 7.149161231693495,
+    "usdc": 10104.7613429346
    },
    "market": {
     "source": "Uniswap v4 ETH/USDC 0.05%, Ethereum mainnet",
-    "ethUsd": 1416.55,
-    "mainnetTick": -203761,
-    "mainnetBlock": "26560378",
-    "execTick": -203763,
-    "execUsd": 1416.21,
-    "gasGwei": 18.533802024,
+    "ethUsd": 1350.18,
+    "mainnetTick": -204241,
+    "mainnetBlock": "26560688",
+    "execTick": -204024,
+    "execUsd": 1379.73,
+    "gasGwei": 11.774349113,
     "window": {
      "fromBlock": 26553000,
      "toBlock": 26560200,
@@ -177,20 +177,20 @@
     }
    },
    "hold": {
-    "feesUsd": 141.49,
-    "inRangeShare": 0.8296466332776851,
-    "ifTrendRepeats": 145.39,
-    "ifTrendReverses": 137.6
+    "feesUsd": 143.05,
+    "inRangeShare": 0.8302726766833612,
+    "ifTrendRepeats": 146.27,
+    "ifTrendReverses": 139.82
    },
    "move": {
-    "tickLower": -204270,
-    "tickUpper": -203270,
-    "lowUsd": 1346.2,
-    "highUsd": 1487.78,
-    "feesUsd": 141.49,
-    "inRangeShare": 0.8296466332776851,
-    "ifTrendRepeats": 145.39,
-    "ifTrendReverses": 137.6
+    "tickLower": -204530,
+    "tickUpper": -203530,
+    "lowUsd": 1311.65,
+    "highUsd": 1449.59,
+    "feesUsd": 143.05,
+    "inRangeShare": 0.8302726766833612,
+    "ifTrendRepeats": 146.27,
+    "ifTrendReverses": 139.82
    },
    "swap": {
     "sell": "USDC",
@@ -200,7 +200,7 @@
     "outUsd": 0,
     "costUsd": 0,
     "venue": "none needed",
-    "quotedAtBlock": "26560378",
+    "quotedAtBlock": "26560688",
     "quotedOn": "Ethereum mainnet quoter, eth_call (not executed)",
     "executed": false
    },
@@ -209,23 +209,23 @@
     "estimated": true,
     "moveUnits": "271538",
     "swapUnits": "0",
-    "gwei": 18.533802024,
-    "usd": 7.13,
+    "gwei": 11.774349113,
+    "usd": 4.32,
     "estimatedOn": "Sepolia fork"
    },
    "decision": {
     "verdict": "HOLD",
     "gainUsd": 0,
-    "costUsd": 7.13,
-    "netUsd": -7.13,
+    "costUsd": 4.32,
+    "netUsd": -4.32,
     "paybackHours": null,
-    "reason": "You are already where the move would put you. Moving only adds $7.13 of cost."
+    "reason": "You are already where the move would put you. Moving only adds $4.32 of cost."
    },
    "plan": null
   },
   {
-   "id": "2026-12-05T00-27-43-42945",
-   "createdAt": "2026-12-05T00:27:43.898Z",
+   "id": "2026-12-05T01-29-39-42951",
+   "createdAt": "2026-12-05T01:29:39.856Z",
    "status": "MINED",
    "chain": {
     "name": "Sepolia fork (anvil)",
@@ -239,26 +239,26 @@
     "horizonHours": 24
    },
    "position": {
-    "tokenId": "42945",
+    "tokenId": "42951",
     "owner": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
-    "poolId": "0xc7c513e2f573473fa235af15954b9a64dd0a0ff7316f5b55602ed850ca6d46a2",
-    "tickLower": -201160,
-    "tickUpper": -200160,
-    "lowUsd": 1837.25,
-    "highUsd": 2030.47,
-    "valueUsd": 20001.09,
+    "poolId": "0x6d3731f32bfe0a2be0329ee7d28e94a4fc9e7b36c9fafa7fd4cd9c3d42544362",
+    "tickLower": -201420,
+    "tickUpper": -200420,
+    "lowUsd": 1790.1,
+    "highUsd": 1978.36,
+    "valueUsd": 20000.21,
     "inRange": false,
-    "eth": 14.122195229908792,
+    "eth": 14.495617822457122,
     "usdc": 0
    },
    "market": {
     "source": "Uniswap v4 ETH/USDC 0.05%, Ethereum mainnet",
-    "ethUsd": 1416.55,
-    "mainnetTick": -203761,
-    "mainnetBlock": "26560378",
-    "execTick": -203763,
-    "execUsd": 1416.21,
-    "gasGwei": 18.533802024,
+    "ethUsd": 1350.18,
+    "mainnetTick": -204241,
+    "mainnetBlock": "26560688",
+    "execTick": -204024,
+    "execUsd": 1379.73,
+    "gasGwei": 11.774349113,
     "window": {
      "fromBlock": 26553000,
      "toBlock": 26560200,
@@ -276,94 +276,94 @@
     "ifTrendReverses": 0
    },
    "move": {
-    "tickLower": -204270,
-    "tickUpper": -203270,
-    "lowUsd": 1346.2,
-    "highUsd": 1487.78,
-    "feesUsd": 141.62,
-    "inRangeShare": 0.8296466332776851,
-    "ifTrendRepeats": 145.51,
-    "ifTrendReverses": 137.72
+    "tickLower": -204530,
+    "tickUpper": -203530,
+    "lowUsd": 1311.65,
+    "highUsd": 1449.59,
+    "feesUsd": 143.17,
+    "inRangeShare": 0.8302726766833612,
+    "ifTrendRepeats": 146.4,
+    "ifTrendReverses": 139.94
    },
    "swap": {
     "sell": "ETH",
-    "amountIn": 7.166340894754907,
-    "receive": 10132.895052,
-    "inUsd": 10142.22,
-    "outUsd": 10132.9,
-    "costUsd": 9.33,
+    "amountIn": 7.335196411058607,
+    "receive": 9910.938112,
+    "inUsd": 9922.4,
+    "outUsd": 9910.94,
+    "costUsd": 11.46,
     "venue": "Uniswap v3 WETH/USDC 0.05%",
-    "quotedAtBlock": "26560378",
+    "quotedAtBlock": "26560688",
     "quotedOn": "Ethereum mainnet quoter, eth_call (not executed)",
     "executed": false
    },
    "gas": {
     "source": "mainnet, live",
     "estimated": true,
-    "moveUnits": "359124",
-    "swapUnits": "122487",
-    "gwei": 18.533802024,
-    "usd": 12.64,
+    "moveUnits": "359190",
+    "swapUnits": "122551",
+    "gwei": 11.774349113,
+    "usd": 7.66,
     "estimatedOn": "Sepolia fork"
    },
    "decision": {
     "verdict": "MOVE",
-    "gainUsd": 141.62,
-    "costUsd": 21.97,
-    "netUsd": 119.64,
-    "paybackHours": 3.72,
-    "reason": "Moving earns $141.62 more over 24h and costs $21.97. Net $119.64 clears your floor of $5.00."
+    "gainUsd": 143.17,
+    "costUsd": 19.12,
+    "netUsd": 124.05,
+    "paybackHours": 3.21,
+    "reason": "Moving earns $143.17 more over 24h and costs $19.12. Net $124.05 clears your floor of $5.00."
    },
    "plan": {
-    "tokenId": "42945",
-    "tickLower": -204270,
-    "tickUpper": -203270,
-    "liquidity": "10747584609667794",
-    "min0": "13980973277609703424",
+    "tokenId": "42951",
+    "tickLower": -204530,
+    "tickUpper": -203530,
+    "liquidity": "10887339134937412",
+    "min0": "14350661644232552448",
     "min1": "0",
-    "max0": "7022136078326571009",
-    "max1": "10246315683",
-    "oldLiquidity": "12412235282452202",
+    "max0": "7227880724735165441",
+    "max1": "10216024983",
+    "oldLiquidity": "12575897025744480",
     "recipient": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
-    "maxCostCents": 3296,
-    "deadline": 1796434062,
-    "calldataHash": "0x92d0643be3a2bea3f64f095af80cfb0ae8c226c696e530063dba65bb9ae40ac3",
+    "maxCostCents": 2869,
+    "deadline": 1796437778,
+    "calldataHash": "0x35a44c9fd88e15a031f1257f79999572d3c58a872acfc5c736a664aabc6e978c",
     "inventory": {
      "note": "On Sepolia the LP wallet's own tokens stand in for the swap. The wallet tops up what the burn does not return.",
      "needEth": 0,
-     "needUsdc": 10144.867011632023
+     "needUsdc": 10114.876219153755
     }
    },
    "approval": {
     "signer": "0x2E0000a9e4F78810C3208837518CAcbD55897aE5",
-    "signature": "0x5ddb8a2225dc2822d746c9e1b0f20b7b45c20ba3bd1a4e8f757472c972ca47754f8feae7193422a0d8fb6b304ef634e578e5a9198659e317b381a9cca7b3cf271b",
-    "at": "2026-12-05T00:27:44.034Z"
+    "signature": "0x8cfb73e0364873f4a5251b8aa084289791283a1fad52eab0a0c91664749585c04c009c95bb8133499d0a7466fcb6a2863f94dba12db4be1b2b0e01812120e39f1b",
+    "at": "2026-12-05T01:29:40.618Z"
    },
    "execution": {
-    "tx": "0x2fbdc9a7d8c3afe08bc0bba18977b5b06e61a41a56d3764b5e098a71a6cc9bc0",
-    "block": "12272734",
-    "gasUsed": "318977",
-    "gasPaidSepoliaEth": 0.000318977002551816,
+    "tx": "0x0175768cc1526200844eaae2d8c208861fa53a6fbb746fd64eb1cede1011cd79",
+    "block": "12273007",
+    "gasUsed": "319041",
+    "gasPaidSepoliaEth": 0.000319047218428131,
     "walletDelta": {
-     "eth": 7.176537861675066,
-     "usdc": -10134.722146
+     "eth": 7.346456591101765,
+     "usdc": -10104.761344
     },
-    "costCheckUsd": 21.97,
-    "newTokenId": "42947",
-    "newTickLower": -204270,
-    "newTickUpper": -203270,
-    "newLiquidity": "10747584609667794",
+    "costCheckUsd": 19.12,
+    "newTokenId": "42953",
+    "newTickLower": -204530,
+    "newTickUpper": -203530,
+    "newLiquidity": "10887339134937412",
     "oldBurned": true,
-    "minedAt": "2026-12-05T00:27:46.032Z"
+    "minedAt": "2026-12-05T01:29:41.606Z"
    },
    "reconcile": {
-    "gasUnitsQuoted": "359124",
-    "gasUnitsMined": "318977",
-    "liquidityPlanned": "10747584609667794",
-    "liquidityMined": "10747584609667794",
+    "gasUnitsQuoted": "359190",
+    "gasUnitsMined": "319041",
+    "liquidityPlanned": "10887339134937412",
+    "liquidityMined": "10887339134937412",
     "rangeMatches": true,
-    "costQuotedUsd": 21.97,
-    "costMinedUsd": 20.92,
+    "costQuotedUsd": 19.12,
+    "costMinedUsd": 18.48,
     "note": "Mined cost = gas the move actually used plus the quoted swap gas, both at the quote's mainnet gas price, plus the quoted swap cost. The swap is priced on mainnet, not executed on Sepolia."
    }
   }

@@ -10,7 +10,10 @@ for i in 1 2 3 4 5 6 7 8 9 10; do cast chain-id --rpc-url "$EXEC_RPC" >/dev/null
 # A deployment file from an older fork points at nothing: set up again.
 if [ -f "$DEP" ]; then
   T=$(node -e "console.log(require('./$DEP').tWETH)")
-  [ "$(cast codesize "$T" --rpc-url "$EXEC_RPC")" != "0" ] || rm "$DEP"
+  A0=$(node -e "console.log(require('./$DEP').positions[0].tokenId)")
+  if [ "$(cast codesize "$T" --rpc-url "$EXEC_RPC")" = "0" ] || ! cast call 0x429ba70129df741B2Ca2a85BC3A2a3328e5c09b4 "ownerOf(uint256)(address)" "$A0" --rpc-url "$EXEC_RPC" >/dev/null 2>&1; then
+    mv "$DEP" "$DEP.old"   # older fork, or position A already moved: set up fresh
+  fi
 fi
 [ -f "$DEP" ] || node dist/setup.mjs
 A=$(node -e "console.log(require('./$DEP').positions[0].tokenId)")

@@ -123,7 +123,7 @@ function positionsList() {
   for (const p of state.deployment?.positions ?? []) ids.add(p.tokenId);
   for (const r of state.receipts) if (r.execution?.newTokenId) ids.add(r.execution.newTokenId);
   const burned = new Set(state.receipts.filter((r) => r.status === "MINED").map((r) => r.position.tokenId));
-  return [...ids].filter((id) => !burned.has(id) || id === view.tokenId);
+  return [...ids].filter((id) => !state.live || !burned.has(id) || id === view.tokenId); // the recorded run keeps every position
 }
 function label(id) {
   const v = (id === view.tokenId ? view.receipt?.position?.valueUsd : null) ?? latestFor(id)?.position.valueUsd ?? state.deployment?.positions?.find((p) => p.tokenId === id)?.usd;

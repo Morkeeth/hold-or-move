@@ -47,14 +47,17 @@ export async function quoteBest(sellEth: boolean, amountIn: bigint, block: bigin
     .then(([sq]) => (Number(sq) / 2 ** 96) ** 2 * 1e12); // ETH is token0
   const v3Mid = mainnetClient.readContract({ address: V3_POOL, abi: v3PoolAbi, functionName: "slot0", blockNumber: block })
     .then(([sq]) => 1e12 / (Number(sq) / 2 ** 96) ** 2); // USDC is token0, WETH token1
-  const v4 = mainnetClient.simulateContract({
+  const v4q = mainnetClient.simulateContract({
     address: MAINNET.quoter, abi: quoterV4, functionName: "quoteExactInputSingle", blockNumber: block,
     args: [{ poolKey: { currency0: zero, currency1: MAINNET.usdc, fee: MAINNET.fee, tickSpacing: MAINNET.tickSpacing, hooks: zero }, zeroForOne: sellEth, exactAmount: amountIn, hookData: "0x" }],
-  }).then(async ({ result }) => ({ venue: "Uniswap v4 ETH/USDC 0.05%", amountOut: result[0], gasEstimate: result[1], midEthUsd: await v4Mid }));
-  const v3 = mainnetClient.simulateContract({
+  });
+  // each venue's quote and price read succeed or fail together, so one flaky venue cannot abort the other
+  const v4 = Promise.all([v4q, v4Mid]).then(([{ result }, mid]) => ({ venue: "Uniswap v4 ETH/USDC 0.05%", amountOut: result[0], gasEstimate: result[1], midEthUsd: mid }));
+  const v3q = mainnetClient.simulateContract({
     address: QUOTER_V3, abi: quoterV3, functionName: "quoteExactInputSingle", blockNumber: block,
     args: [{ tokenIn: sellEth ? WETH : MAINNET.usdc, tokenOut: sellEth ? MAINNET.usdc : WETH, amountIn, fee: 500, sqrtPriceLimitX96: 0n }],
-  }).then(async ({ result }) => ({ venue: "Uniswap v3 WETH/USDC 0.05%", amountOut: result[0], gasEstimate: result[3], midEthUsd: await v3Mid }));
+  });
+  const v3 = Promise.all([v3q, v3Mid]).then(([{ result }, mid]) => ({ venue: "Uniswap v3 WETH/USDC 0.05%", amountOut: result[0], gasEstimate: result[3], midEthUsd: mid }));
   const got = (await Promise.allSettled([v4, v3])).flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   if (got.length === 0) throw new Error("no Uniswap quote available");
   return got.reduce((a, b) => (b.amountOut > a.amountOut ? b : a));
