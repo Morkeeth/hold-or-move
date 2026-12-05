@@ -19,7 +19,7 @@ T=$(mktemp)
 echo "== position A #$A"; node dist/cli.mjs decide "$A" > "$T"; cat "$T"
 ID=$(head -1 "$T" | awk '{print $2}')
 if head -1 "$T" | grep -q AWAITING_APPROVAL; then
-  echo "== owner approves"; node dist/cli.mjs approve "$ID" | head -1
+  echo "== owner approves (demo owner key on this machine)"; node dist/cli.mjs approve "$ID" | head -1
   echo "== agent executes"; node dist/cli.mjs execute "$ID" > "$T"; cat "$T"
   NEW=$(grep '^mined' "$T" | sed 's/.*#//')
   echo "== check again, new position #$NEW"; node dist/cli.mjs decide "$NEW"

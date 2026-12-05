@@ -14,6 +14,7 @@ import { decide, type Policy } from "./decide.ts";
 const RECEIPTS = fileURLToPath(new URL("../receipts/", import.meta.url));
 const isFork = EXEC_RPC.includes("127.0.0.1") || EXEC_RPC.includes("localhost");
 const policy: Policy & { owner: string } = JSON.parse(readFileSync(new URL("../policy.json", import.meta.url), "utf8"));
+if (policy.horizonHours !== 24) throw new Error("policy.json: horizonHours must be 24; the replay window is one day");
 const json = (x: unknown) => JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2);
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const ethUsdAt = (tick: number) => usdPerEth(priceAt(tick));
@@ -131,6 +132,10 @@ export async function decideFor(tokenId: bigint) {
   const gasUsd = (Number(gasUnits) * Number(gasPrice) / 1e18) * ethUsd;
 
   const d = decide({ holdFeesUsd: hold.feesUsd, moveFeesUsd: move.feesUsd, swapCostUsd: swap.costUsd, gasUsd, policy });
+  if (d.verdict === "MOVE" && !gasEstimated) { // never ask the owner to sign a move the chain refuses
+    d.verdict = "HOLD";
+    d.reason = "The move would pay, but it failed a dry run on the chain, so the agent cannot send it. Holding.";
+  }
 
   const id = `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${tokenId}`;
   const receipt: any = {

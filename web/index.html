@@ -207,7 +207,7 @@ const screens = {
     return `<p class="meta">Position #${r.position.tokenId} · next 24 hours</p>
       <p class="verdict ${move ? "move" : ""}">${move ? "Move" : "Hold"}</p>
       <p class="big num">${move || d.netUsd >= 0 ? signed(d.netUsd) : usd(-d.netUsd)}</p>
-      <p class="under">${move ? "more than holding, after every cost" : d.netUsd >= 0 ? `below your minimum of ${usd(r.policy.minNetUsd)}` : "kept by not moving"}</p>
+      <p class="under">${move ? "more than holding, after swap and gas" : d.netUsd >= 0 ? `below your minimum of ${usd(r.policy.minNetUsd)}` : "kept by not moving"}</p>
       <p class="reason">${esc(d.reason)}</p>
       <div class="scale">
         <span class="k">Hold earns</span><div class="bar cost" style="width:${w(r.hold.feesUsd)}%"></div><span class="v num">${usd(r.hold.feesUsd)}</span>

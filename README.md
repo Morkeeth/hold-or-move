@@ -11,7 +11,7 @@ A concentrated position earns fees only while the price is inside its range. Whe
 3. **Decides.** It decides MOVE only if the extra fees, minus the swap and gas, clear a floor the owner sets. Otherwise it decides HOLD and says which cost decided it.
 4. **Asks, then acts.** For a MOVE, the owner signs the exact transaction (EIP-712 over the calldata hash, a cost cap and a deadline). The agent re-prices gas, refuses if the cost now exceeds the cap, sends one PositionManager call that closes the old range and opens the new one, then reports quoted against mined cost.
 
-The screen shows one number: what the move earns after every cost, or what holding keeps.
+The screen shows one number: what the move earns over holding after swap and gas, or what holding keeps.
 
 ## Where Uniswap is used
 
@@ -76,6 +76,9 @@ Tests: `npm test`.
 - The projection assumes the next 24 hours are as volatile and as busy as the last 24. It is a replay, not a forecast.
 - Fee share uses each swap's reported active liquidity, even when a swap crossed ticks with different liquidity on the way.
 - On Sepolia the swap is priced on mainnet, not executed. The agent wallet's own test tokens stand in for it, and each receipt records the top-up.
+- It compares fees, not price exposure. The two ranges hold different amounts of ETH, so their value moves differently with the price. That difference is not in the number.
+- The swap is quoted once, at decision time, and is not re-quoted at send time. The cost cap re-checks gas only.
+- It is built for ETH/USDC. It refuses pools whose tokens are not 18 and 6 decimals, but does not check token identity.
 - The demo owner key sits on the same machine. In use, the owner signs on their own device.
 - The agent wallet holds the position NFT in this demo. The signature is checked by the agent, not by a contract.
 
