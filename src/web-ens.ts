@@ -85,7 +85,9 @@ async function main() {
     const n = (document.querySelector("#ens-name") as HTMLInputElement).value;
     if (n.trim()) check(n, names.orchestrator);
   });
-  await check(names.agent, names.orchestrator);
+  // #wrong opens the page on the swapped names, so the refusal can be linked directly.
+  if (location.hash === "#wrong") await check(names.orchestrator, names.agent);
+  else await check(names.agent, names.orchestrator);
 }
 main().catch((e) => {
   const box = document.querySelector("#ens");
