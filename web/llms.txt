@@ -1,0 +1,10 @@
+# Hold or Move
+
+> An agent for one Uniswap v4 liquidity position. It moves the position only when the extra fees beat the swap and the gas, and refuses to sign or send if its ENS names do not match the keys.
+
+- [README](https://github.com/Morkeeth/hold-or-move/blob/main/README.md): what it does, proof links, how to run it
+- [AGENTS.md](https://github.com/Morkeeth/hold-or-move/blob/main/AGENTS.md): commands, file map, what not to touch
+- [Live demo](https://morkeeth.github.io/hold-or-move/): the saved Sepolia run, with both ENS names resolved live
+- [ENS check](https://github.com/Morkeeth/hold-or-move/blob/main/src/identity.ts): the refusal rule
+- [Verdict](https://github.com/Morkeeth/hold-or-move/blob/main/src/decide.ts): the decision rule
+- [Uniswap feedback](https://github.com/Morkeeth/hold-or-move/blob/main/FEEDBACK.md)

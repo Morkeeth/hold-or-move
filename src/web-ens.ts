@@ -21,8 +21,8 @@ async function resolve(name: string): Promise<Resolved> {
   const n = normalize(name.trim());
   const opts = { name: n, universalResolverAddress: UNIVERSAL_RESOLVER } as const;
   const [address, role, resolver] = await Promise.all([
-    pub.getEnsAddress(opts).catch(() => null),
-    pub.getEnsText({ ...opts, key: "role" }).catch(() => null),
+    pub.getEnsAddress(opts), // an RPC failure throws and is shown as such, never as a refusal
+    pub.getEnsText({ ...opts, key: "role" }),
     pub.getEnsResolver(opts).catch(() => null),
   ]);
   return { name: n, address: address ?? "", role: role ?? "", resolver: resolver ?? "" };
@@ -41,21 +41,25 @@ function row(label: string, r: Resolved) {
 
 let expected: { agentAddress: string; ownerAddress: string; tx: string } | null = null;
 let names = { agent: "", orchestrator: "" };
+let seq = 0; // only the latest check may draw its result
 
 async function check(agentName: string, orchestratorName: string) {
   const el = document.querySelector("#ens-result")!;
+  const mine = ++seq;
   el.innerHTML = `<p class="status">Resolving on Sepolia…</p>`;
   try {
     const [agent, orchestrator] = await Promise.all([resolve(agentName), resolve(orchestratorName)]);
+    if (mine !== seq) return;
     const no = refusal({ agent, orchestrator }, expected!);
     el.innerHTML = `<dl class="cost">${row("Agent", agent)}${row("Orchestrator", orchestrator)}</dl>
       <dl class="cost">
         <dt>Wallet that sent Move A</dt><dd>${addr(expected!.agentAddress)} <a class="link k" href="${EXPLORER}/tx/${expected!.tx}" target="_blank" rel="noopener">tx</a></dd>
-        <dt>Owner in the signed policy</dt><dd>${addr(expected!.ownerAddress)}</dd>
+        <dt>Owner in policy, saved run</dt><dd>${addr(expected!.ownerAddress)}</dd>
       </dl>
       <p class="verdict ${no ? "" : "move"}">${no ? "Refused" : "Match: the agent may sign and send"}</p>
       <p class="reason">${no ? esc(no) + ". The agent stops here: no signature, no transaction." : "Both names resolve to the keys in this move, and each role record carries its role."}</p>`;
   } catch (e) {
+    if (mine !== seq) return;
     el.innerHTML = `<p class="reason">Sepolia did not answer: ${esc(String((e as Error).message ?? e)).slice(0, 160)}. Reload to try again.</p>`;
   }
 }
@@ -65,7 +69,8 @@ async function main() {
   if (!box) return;
   const demo = await (await fetch("demo.json")).json();
   const a = demo.deployment.positions.find((p: { label: string }) => p.label === "A");
-  const moveA = demo.receipts.find((r: any) => r.status === "MINED" && r.position.tokenId === a.tokenId);
+  const moveA = demo.receipts.find((r: any) => r.status === "MINED" && r.position.tokenId === a?.tokenId);
+  if (!moveA?.policy?.agentName) { box.innerHTML = ""; return; } // a saved run without a move or without names has nothing to check
   names = { agent: moveA.policy.agentName, orchestrator: moveA.policy.orchestratorName };
   const tx = await pub.getTransaction({ hash: moveA.execution.tx as Hex }); // who actually sent Move A, read now
   expected = { agentAddress: tx.from, ownerAddress: moveA.policy.owner, tx: moveA.execution.tx };

@@ -1,12 +1,60 @@
 # Hold or Move
 
-![The decision screen: move, $260.90 more than holding after swap and gas](docs/decision.png)
+An agent for one Uniswap v4 liquidity position. When the price leaves the range, it prices the re-centre against holding. It moves only if the extra fees beat the swap and the gas. Otherwise it holds and says which cost decided it.
 
-An agent for a Uniswap v4 liquidity position. It tells the owner whether moving the position pays for itself, and holds when it does not.
+On Sepolia on 6 Dec 2026 it moved two positions, and the next check on each said hold.
+
+## Proof
+
+| What | Link |
+|---|---|
+| Live demo (resolves both ENS names in your browser) | https://morkeeth.github.io/hold-or-move/ |
+| The refusal, live | https://morkeeth.github.io/hold-or-move/#wrong |
+| Video (ENS part at 1:05) | https://ethglobal.com/showcase/hold-or-move-xf62z |
+| Move A, $20,000 position | [Sepolia tx 0x0479…939e](https://sepolia.etherscan.io/tx/0x0479d7d0c66a78652b08a71e5043c2df9987f7e4bd9c80cf22a9369e204e939e) |
+| Move B, $5,000 position | [Sepolia tx 0xd00a…7d7c](https://sepolia.etherscan.io/tx/0xd00a0fbdce33de88a1fb0dec8d3e676d582666c5729a2008b38dc404fd167d7c) |
+| ENS names (Sepolia, ENSv2) | [holdormove-lp.eth](https://sepolia.app.ens.domains/holdormove-lp.eth) · [holdormove-orchestrator.eth](https://sepolia.app.ens.domains/holdormove-orchestrator.eth) |
+| Check after the move | Position A2 said HOLD: moving again would lose $0.68 (`web/demo.json`) |
+
+Dollar figures carry one of three labels. **Projected** is the 24-hour fee replay. **Quoted** is the cost priced before sending. **Mined** is the cost with the gas the transaction really used.
+
+| Move | Projected gain over holding | Cost quoted | Cost mined |
+|---|---|---|---|
+| A, $20,000 | $260.90 | $10.21 | $10.10 |
+| B, $5,000 | $9.09 | $2.30 | $2.21 |
+
+The swap is priced on mainnet and not executed on Sepolia, so the mined cost is mined gas plus the quoted swap.
+
+## Try it in one command
+
+```sh
+python3 -m http.server -d web 8000      # then open http://localhost:8000
+```
+
+No install and no wallet. The page plays the saved Sepolia run and resolves both ENS names live on Sepolia. Tests: `npm install && npm test`. The full local run is under [Run it](#run-it).
+
+## One owner, one morning
+
+Before: Sam holds $20,000 of ETH/USDC in a v4 range. ETH falls below it overnight. The position earns nothing, and Sam has to guess whether re-centring is worth a swap and gas.
+
+After: the agent has already priced it. The screen says "Move, $260.90 more than holding after swap and gas, projected over 24 hours". Sam signs one transaction with a cost cap. The agent checks gas again, checks both ENS names, and sends. A minute later it checks the new position and says hold.
+
+## For judges
+
+| Criterion | Where it is met |
+|---|---|
+| Uniswap: a real part of the stack | v4 PositionManager `modifyLiquidities` moves the position in one call (`src/chain.ts`, `moveCalldata`). Table under [Where Uniswap is used](#where-uniswap-is-used) |
+| Uniswap: public repo, README points to the integration | This repo, MIT. Integration table below |
+| Uniswap: developer feedback | [FEEDBACK.md](FEEDBACK.md) |
+| ENS: obvious how ENS improves identity | The agent refuses to sign or send if either name points to another key or carries the wrong role record (`src/identity.ts`, used by `src/agent.ts` and the demo page) |
+| ENS: names registered and resolving | `holdormove-lp.eth` and `holdormove-orchestrator.eth` on Sepolia ENSv2, each with its own PermissionedResolver (`deployments/ens-sepolia.json`). Mainnet: not registered |
+| ENS: functional demo, no hard-coded values | The demo page resolves address, resolver and role record through the Universal Resolver on every load, and reads the sender of Move A from the chain (`src/web-ens.ts`) |
+| ENS: a working live demo link | https://morkeeth.github.io/hold-or-move/ |
+| Tests | `npm test`: 20 tests, including 5 for the ENS refusal (`test/identity.test.ts`) |
+
+![The decision screen: move, $260.90 more than holding after swap and gas, projected over 24 hours](docs/decision.png)
 
 The bet behind it: agents are better at admin than at finding new trades. Hold or Move does one piece of admin for one position. It checks the position, prices the re-centre, acts only if the move pays, and keeps the record. It also shows what each decision cost to make.
-
-A concentrated position earns fees only while the price is inside its range. When the price leaves, the obvious move is to re-centre. That move has a cost: a swap to fix the token mix, and gas for the transaction. Sometimes the fees it adds are worth it, sometimes not. This agent prices both sides before anything happens.
 
 ## What it does
 
@@ -26,7 +74,7 @@ Two keys act in a move, and each has an ENS name on Sepolia (ENSv2):
 | `holdormove-lp.eth` | the agent wallet that sends the move | LP agent. Prices HOLD against one bounded move; sends only moves the orchestrator signed |
 | `holdormove-orchestrator.eth` | the key that signs approvals; in this demo it is the owner's own signing key | Orchestrator. Signs or refuses the LP agent's plans for the owner |
 
-The names are in `policy.json`. `npm run keys` drops them when it makes new keys; `EXEC_RPC=<sepolia rpc> node node_modules/tsx/dist/cli.mjs scripts/ens.ts <label>` registers your own pair from your funded agent wallet; it pays rent in ENS's test USDC, which it mints. Before the orchestrator signs, and again before the agent sends, both names are resolved live through the ENS Universal Resolver. The orchestrator signs only for the address the agent's name points to. The agent sends only from that address, and only if the signature comes from the address the orchestrator's name points to. Both checks sit on top of the pinned owner in `policy.json`, so changing a record can block a move but cannot approve one. Each name has its own PermissionedResolver, deployed through the ENS VerifiableFactory (`scripts/ens.ts`). Resolution runs with CCIP-Read off (`src/ens.ts`).
+The names are in `policy.json`. `npm run keys` drops them when it makes new keys; `EXEC_RPC=<sepolia rpc> node node_modules/tsx/dist/cli.mjs scripts/ens.ts <label>` registers your own pair from your funded agent wallet; it pays rent in ENS's test USDC, which it mints. Before the orchestrator signs, and again before the agent sends, both names are resolved live through the ENS Universal Resolver. The orchestrator signs only for the address the agent's name points to. The agent sends only from that address, and only if the signature comes from the address the orchestrator's name points to. Each name's `role` record must start with its role, "LP agent" or "Orchestrator", or the move is refused. Both checks sit on top of the pinned owner in `policy.json`, so changing a record can block a move but cannot approve one. Each name has its own PermissionedResolver, deployed through the ENS VerifiableFactory (`scripts/ens.ts`). Resolution runs with CCIP-Read off (`src/ens.ts`).
 
 ## What deciding costs
 
@@ -107,16 +155,22 @@ Owner settings live in `policy.json`: the owner address, the smallest net gain w
 - The swap is quoted once, at decision time, and is not re-quoted at send time. The cost cap re-checks gas only.
 - It is built for ETH/USDC. It refuses pools whose tokens are not 18 and 6 decimals, but does not check token identity.
 - The demo owner key sits on the same machine. In use, the owner signs on their own device.
-- The agent wallet holds the position NFT in this demo. The signature and the ENS names are checked by the agent, not by a contract. The agent wallet owns both names, so in this demo it could re-point the orchestrator's record; the pinned owner check still refuses such a signature.
+- The agent wallet holds the position NFT in this demo. The signature and the ENS names are checked by the agent, not by a contract. The agent wallet owns both names, so in this demo it could re-point either record or rewrite a role. The pinned owner check still refuses a signature from any other key. In use, the owner would hold the orchestrator's name.
 - The log entry's dollar figure is list price for the measured tokens. A subscription is not billed per call, and the RPC reads are not costed.
 
-## Next, not built
+## Roadmap
 
-- **The whole portfolio.** Price every position the owner holds and rank the chores, instead of one position at a time.
-- **Other Uniswap positions.** v3 positions and v4 pools with hooks.
-- **The swap inside the move.** Burn, swap and mint in one transaction. PositionManager has no swap action and Universal Router refuses burns, so this needs a small contract or an EIP-7702 batch.
-- **Prediction markets and Hyperliquid.** The same check for a market position or a perp hedge: what acting earns against what it costs.
-- **Paid data.** An x402 call for a better quote, shown under "Cost of deciding" beside the model and the gas.
+Where this goes: one admin agent for a whole onchain portfolio. It prices each chore against doing nothing and acts only when the chore pays. Status is **built**, **next** or **idea**.
+
+| # | Item | Status | Exists today | Needs |
+|---|---|---|---|---|
+| 1 | Swap inside the move | next | The one-call move and a size-true swap quote | A small contract or an EIP-7702 batch. PositionManager has no swap action and Universal Router refuses burns |
+| 2 | Every v4 position in a wallet, then the whole portfolio | next | The check for one position (`src/agent.ts`) | Find a wallet's positions, then rank the chores by net gain |
+| 3 | Weekend and onchain stocks | idea | The hold-or-move test | Positions in tokenized stock pools move while stock markets are closed. The same test with weekend volume, from the Base weekends check |
+| 4 | Prediction market and Hyperliquid positions | idea | The decide step (`src/decide.ts`) takes any gain and cost | A pricing step for each venue |
+| 5 | Agents that find each other by ENS name and role | built for two | The agent and the orchestrator check each other's name, key and role before every move (`src/identity.ts`) | Discovery by role across more agents, for example subnames under one parent name |
+| 6 | Governed accounts that reject on chain | idea | Every refusal today happens in the agent, off chain | Send the move through a governed account, for example ParticleCS Bloxchain, so a refusal is a chain record |
+| 7 | Cost of deciding with paid data | built without payment | Model tokens and gas shown beside each verdict | An x402 call for a better quote, priced in the same panel |
 
 ## Prior work, and what is different
 
