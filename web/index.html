@@ -152,7 +152,7 @@ function latestFor(id) { return state.receipts.find((r) => r.position.tokenId ==
 function nav() {
   $("#nav").innerHTML = `<span>Positions</span>` + positionsList().map((id) =>
     `<button aria-current="${id === view.tokenId}" onclick="pick('${id}')">${label(id)}</button>`).join("") +
-    (state.live ? "" : `<span>recorded run</span>`);
+    (state.live ? "" : `<span>recorded Sepolia run, no wallet</span>`);
 }
 async function pick(id) {
   view = { tokenId: id, screen: "position", receipt: latestFor(id) ?? null, busy: "" };

@@ -24,9 +24,9 @@ Two keys act in a move, and each has an ENS name on Sepolia (ENSv2):
 | Name | Resolves to | Role record |
 |---|---|---|
 | `holdormove-lp.eth` | the agent wallet that sends the move | LP agent. Prices HOLD against one bounded move; sends only moves the orchestrator signed |
-| `holdormove-orchestrator.eth` | the key that signs approvals | Orchestrator. Signs or refuses the LP agent's plans for the owner, within the owner's policy |
+| `holdormove-orchestrator.eth` | the key that signs approvals; in this demo it is the owner's own signing key | Orchestrator. Signs or refuses the LP agent's plans for the owner |
 
-The names are in `policy.json`. Before the orchestrator signs, and again before the agent sends, both names are resolved live through the ENS Universal Resolver. The orchestrator signs only for the address the agent's name points to. The agent sends only from that address, and only if the signature comes from the address the orchestrator's name points to. Both checks sit on top of the pinned owner in `policy.json`, so changing a record can block a move but cannot approve one. Each name has its own PermissionedResolver, deployed through the ENS VerifiableFactory (`scripts/ens.ts`). Resolution runs with CCIP-Read off (`src/ens.ts`).
+The names are in `policy.json`. `npm run keys` drops them when it makes new keys; `scripts/ens.ts <label>` registers your own pair (it pays rent in the deployment's test USDC). Before the orchestrator signs, and again before the agent sends, both names are resolved live through the ENS Universal Resolver. The orchestrator signs only for the address the agent's name points to. The agent sends only from that address, and only if the signature comes from the address the orchestrator's name points to. Both checks sit on top of the pinned owner in `policy.json`, so changing a record can block a move but cannot approve one. Each name has its own PermissionedResolver, deployed through the ENS VerifiableFactory (`scripts/ens.ts`). Resolution runs with CCIP-Read off (`src/ens.ts`).
 
 ## What deciding costs
 
@@ -86,7 +86,7 @@ Another anvil port: `anvil --port 8546 ...`, then `EXEC_RPC=http://127.0.0.1:854
 
 The keys are git-ignored. On a fork, anvil funds the agent wallet. On Sepolia, the agent wallet needs about 0.05 Sepolia ETH from a faucet; set `EXEC_RPC` to a Sepolia RPC. A fork of the public Sepolia RPC only serves recent state, so start a fresh `anvil` before each run.
 
-The Sepolia run is one command: `scripts/sepolia.sh`. It waits until the agent wallet holds 0.02 Sepolia ETH, then sets up, decides, and finishes the move the first time A says MOVE. It freezes the run into `web/demo.json`.
+The Sepolia run is one command: `scripts/sepolia.sh`. It waits until the agent wallet holds 0.02 Sepolia ETH, then sets up, decides, and finishes the move the first time A says MOVE. It freezes the run into `web/demo.json`. In the saved run of 6 Dec, B also said MOVE; it was approved and sent with `cli approve` and `cli execute`. A public RPC node lagged right after both moves: A's new range was re-read from the chain (`rangeRereadAt`), and B was finished with `cli resume`, so B's record lacks the fields that only the first attempt writes, including the names resolved at send time.
 
 To check one position on a timer and stop at the first MOVE: `scripts/watch.sh <tokenId> [minutes]`. Every check is saved and shows in the app's Checks list.
 

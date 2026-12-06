@@ -11,6 +11,7 @@ for who in agent owner; do
   fi
 done
 OWNER=$(node -e "console.log(require('./secrets/owner.json')[0].address)")
-node -e "const f='policy.json',fs=require('fs'),p=JSON.parse(fs.readFileSync(f));p.owner='$OWNER';fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
+# New keys: the ENS names in policy.json point at someone else's keys, so drop them (scripts/ens.ts makes your own).
+node -e "const f='policy.json',fs=require('fs'),p=JSON.parse(fs.readFileSync(f));if(p.owner!=='$OWNER'){delete p.agentName;delete p.orchestratorName}p.owner='$OWNER';fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
 echo "agent $(node -e "console.log(require('./secrets/agent.json')[0].address)")  (fund this one with a little Sepolia ETH)"
 echo "owner $OWNER  (signs approvals; needs no funds)"
