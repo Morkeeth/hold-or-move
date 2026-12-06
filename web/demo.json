@@ -1,6 +1,6 @@
 {
  "live": false,
- "frozenAt": "2026-12-06T12:35:43.216Z",
+ "frozenAt": "2026-12-06T12:43:22.416Z",
  "deployment": {
   "chainId": 11155111,
   "fork": false,
@@ -149,7 +149,7 @@
    "data": {
     "x402": null,
     "usd": 0,
-    "note": "No x402 call was made. Swaps, quotes and gas come from public Ethereum RPC reads at no charge."
+    "note": "No x402 payment was made. Swaps, quotes and gas come from public Ethereum RPC reads; their cost is not measured."
    }
   },
   {
@@ -264,7 +264,7 @@
    "data": {
     "x402": null,
     "usd": 0,
-    "note": "No x402 call was made. Swaps, quotes and gas come from public Ethereum RPC reads at no charge."
+    "note": "No x402 payment was made. Swaps, quotes and gas come from public Ethereum RPC reads; their cost is not measured."
    }
   },
   {
@@ -430,7 +430,7 @@
    "data": {
     "x402": null,
     "usd": 0,
-    "note": "No x402 call was made. Swaps, quotes and gas come from public Ethereum RPC reads at no charge."
+    "note": "No x402 payment was made. Swaps, quotes and gas come from public Ethereum RPC reads; their cost is not measured."
    }
   }
  ]

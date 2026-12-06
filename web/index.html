@@ -208,11 +208,11 @@ function deciding(r) {
     ? `<dt>Model note, list price</dt><dd><span class="num">${small(Number(a.usd))}</span> <span class="k">· ${Number(a.tokensIn).toLocaleString()} in, ${Number(a.tokensOut).toLocaleString()} out</span></dd>`
     : `<dt>Model note</dt><dd class="k">not measured</dd>`;
   return `<p class="meta">Cost of deciding</p><dl class="cost">
-      <dt>Estimated move gas</dt><dd class="num">${usd(r.gas.usd)}</dd>
+      <dt>Move gas, for scale</dt><dd class="num">${usd(r.gas.usd)}</dd>
       ${model}
       <dt>Data</dt><dd class="k">public reads, no x402 payment</dd>
     </dl>
-    ${a?.measured ? `<details class="src log"><summary>The agent's log entry</summary><p>${esc(a.text)}</p><p>${esc(a.model)}, written after the verdict${a.addedAfterTheRun ? ", added to this saved run on " + new Date(a.measuredAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}. Tokens in include about 580 of the CLI&#39;s own fixed prompt. Dollars are list price for the measured tokens, cache write included; nothing was billed per call.</p></details>` : ""}`;
+    ${a?.measured ? `<details class="src log"><summary>The agent's log entry</summary><p>${esc(a.text)}</p><p>${esc(a.model)}, written after the verdict${a.addedAfterTheRun ? ", added to this saved run on " + new Date(a.measuredAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}. Tokens in include the CLI&#39;s own fixed prompt. Dollars are list price for the measured tokens, cache write included; nothing was billed per call.</p></details>` : ""}`;
 }
 
 const screens = {
@@ -246,6 +246,7 @@ const screens = {
         <span class="k">Move earns</span><div class="bar gain" style="width:${w(r.move.feesUsd)}%"></div><span class="v num">${usd(r.move.feesUsd)}</span>
         <span class="k">Move costs</span><div class="bar cost" style="width:${w(d.costUsd)}%;opacity:.35"></div><span class="v num">${usd(d.costUsd)}</span>
         <span></span><span class="k" style="font-size:13px">swap ${usd(r.swap.costUsd)} · gas ${usd(r.gas.usd)} at ${gwei(r.gas.gwei)} gwei</span><span></span>
+        ${Math.abs(r.hold.ifTrendRepeats - r.hold.ifTrendReverses) > 1 ? `<span></span><span class="k" style="font-size:13px">Hold earns ${usd(r.hold.ifTrendRepeats)} if the last day repeats, ${usd(r.hold.ifTrendReverses)} if it reverses; the bars show the average.</span><span></span>` : ""}
       </div>
       ${rail(r, { showNext: true })}
       ${deciding(r)}
