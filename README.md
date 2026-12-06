@@ -12,7 +12,7 @@ A concentrated position earns fees only while the price is inside its range. Whe
 
 1. **Reads the position.** It reads the range, liquidity and pool price through the v4 PositionManager and StateView.
 2. **Prices hold against one move.** The move keeps the same width, centred on today's price. Both ranges are replayed against the last 24 hours of real ETH/USDC swaps on Ethereum mainnet. The swap the move needs is quoted at the position's real size. Gas is estimated for the real transaction.
-3. **Decides.** It decides MOVE only if the extra fees, minus the swap and gas, clear a floor the owner sets. Otherwise it decides HOLD and says which cost decided it.
+3. **Decides.** It decides MOVE only if the extra fees, minus the swap and gas, clear a floor the owner sets. Otherwise it decides HOLD and says why.
 4. **Asks, then acts.** For a MOVE, the owner signs the exact transaction (EIP-712 over the exact calldata, a cost cap and a deadline). The agent re-prices gas, refuses if the cost now exceeds the cap, sends one PositionManager call that closes the old range and opens the new one, then reports quoted against mined cost.
 
 The screen leads with one number: what the move earns over holding after swap and gas, or what holding keeps.

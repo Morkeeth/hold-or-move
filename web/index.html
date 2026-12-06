@@ -311,9 +311,9 @@ async function doDecide() {
 async function doApprove() {
   const id = view.receipt.id, tokenIdOf = view.receipt.position.tokenId;
   try {
-    view.busy = "Signing…"; render();
+    view.busy = state.live ? "Signing…" : "Replaying the recorded signature…"; render();
     await step("approve", { id, tokenIdOf });
-    view.busy = "Sending to Uniswap and waiting for the block…"; render();
+    view.busy = state.live ? "Sending to Uniswap and waiting for the block…" : "Replaying the recorded Sepolia step…"; render();
     view.receipt = await step("execute", { id, tokenIdOf });
     view.screen = "mined";
   } catch (e) { alert(e.message); }
