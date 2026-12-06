@@ -1,0 +1,35 @@
+{
+  "chainId": 11155111,
+  "fork": false,
+  "lp": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
+  "tWETH": "0x2Fd771052E2C897bc8f3A969251aB6ad9139d22e",
+  "tUSDC": "0x524c8ac814f7461c7C22725E2eA5E98910ed099d",
+  "poolKey": {
+    "currency0": "0x2Fd771052E2C897bc8f3A969251aB6ad9139d22e",
+    "currency1": "0x524c8ac814f7461c7C22725E2eA5E98910ed099d",
+    "fee": 500,
+    "tickSpacing": 10,
+    "hooks": "0x0000000000000000000000000000000000000000"
+  },
+  "initTick": -204320,
+  "mainnetPoolId": "0x21c67e77068de97969ba93d4aab21826d33ca12bb9f565d8496e8fda8a82ca27",
+  "positions": [
+    {
+      "label": "A",
+      "tokenId": "42984",
+      "usd": 20000,
+      "tl": -201270,
+      "tu": -200270,
+      "tx": "0xb6307dac622be0c3c82f8f5c1df2b8a98195f2877e4cc4bb624add08651846aa"
+    },
+    {
+      "label": "B",
+      "tokenId": "42985",
+      "usd": 5000,
+      "tl": -205330,
+      "tu": -204330,
+      "tx": "0x09ea9badf89b719b0e8ee1fec8889b108178f3f456ccf05cf3bd428dd0712f25"
+    }
+  ],
+  "at": "2026-12-05T21:40:49.763Z"
+}
