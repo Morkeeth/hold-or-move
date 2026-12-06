@@ -63,6 +63,7 @@
   details.src p { margin: 8px 0 0; }
   .src { font-size: 12.5px; color: var(--mute); line-height: 1.5; border-top: 1px solid var(--line); padding-top: 14px; margin-top: auto; }
   .src a, .link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  footer { font-size: 12.5px; color: var(--mute); margin-top: 28px; max-width: 34em; }
   .actions { display: flex; gap: 18px; align-items: center; margin: 8px 0 40px; }
   .go { all: unset; cursor: pointer; background: var(--ink); color: #fff; font-weight: 500; font-size: 15px; padding: 13px 20px; border-radius: 8px; transition: transform 120ms ease-out, opacity 150ms; }
   .go.blue { background: var(--blue); }
@@ -83,6 +84,7 @@
     <nav id="nav"></nav>
   </header>
   <section id="screen" class="screen"></section>
+  <footer>An agent for the admin of one Uniswap v4 position. It checks the position, prices the move, and holds unless the move pays.</footer>
 </main>
 <script>
 const $ = (s) => document.querySelector(s);

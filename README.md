@@ -4,6 +4,8 @@
 
 An agent for a Uniswap v4 liquidity position. It tells the owner whether moving the position pays for itself, and holds when it does not.
 
+Agents are weak at finding new trades. They are good at admin: check a position every day, price each chore, do only the chore that pays, and keep the books. Hold or Move does that admin for one position, and it shows what each decision cost to make.
+
 A concentrated position earns fees only while the price is inside its range. When the price leaves, the obvious move is to re-centre. That move has a cost: a swap to fix the token mix, and gas for the transaction. Sometimes the fees it adds are worth it, sometimes not. This agent prices both sides before anything happens.
 
 ## What it does
@@ -14,6 +16,14 @@ A concentrated position earns fees only while the price is inside its range. Whe
 4. **Asks, then acts.** For a MOVE, the owner signs the exact transaction (EIP-712 over the exact calldata, a cost cap and a deadline). The agent re-prices gas, refuses if the cost now exceeds the cap, sends one PositionManager call that closes the old range and opens the new one, then reports quoted against mined cost.
 
 The screen leads with one number: what the move earns over holding after swap and gas, or what holding keeps.
+
+## What deciding costs
+
+After the verdict, a model writes the owner a two-sentence log entry: what was checked, why the verdict came out that way, and the one figure to watch. It runs after the decision is saved and adds two fields only. It cannot change the verdict, the plan or the signed transaction (`src/llm.ts`, `test/llm.test.ts`).
+
+Each record keeps the model's tokens in and out, its reasoning tokens, and the list price of those tokens, read from the Claude Code CLI usage fields for that one call. On the recorded Sepolia run each note took 883 to 897 tokens in and 161 to 494 out, $0.005 to $0.009 at list price. The move's estimated gas on the same run was $0.30 to $0.51. About 580 of the tokens in are the CLI's own fixed prompt.
+
+No data is bought. Every input is a public RPC read, and no x402 payment is made. The screen shows the model, the data and the gas side by side under "Cost of deciding".
 
 ## Where Uniswap is used
 
@@ -55,6 +65,8 @@ Settings, all optional:
 | `EXEC_RPC` | `http://127.0.0.1:8545` | The chain the agent acts on: your anvil fork, or a Sepolia RPC |
 | `MAINNET_RPC` | publicnode | Where the swaps, quotes and gas price are read |
 | `PORT` | `4173` | The app's port |
+| `LLM` | on | `off` skips the log entry; the record says "not measured" |
+| `LLM_MODEL` | `claude-sonnet-5-5` | The model that writes the log entry, through the `claude` CLI |
 | `GAS_GWEI_OVERRIDE` | none | Fork only. Prices gas by hand so you can see a MOVE; the saved record and the screen say so |
 
 Another anvil port: `anvil --port 8546 ...`, then `EXEC_RPC=http://127.0.0.1:8546 ./scripts/story.sh`.
@@ -85,6 +97,16 @@ Owner settings live in `policy.json`: the owner address, the smallest net gain w
 - It is built for ETH/USDC. It refuses pools whose tokens are not 18 and 6 decimals, but does not check token identity.
 - The demo owner key sits on the same machine. In use, the owner signs on their own device.
 - The agent wallet holds the position NFT in this demo. The signature is checked by the agent, not by a contract.
+- The log entry's dollar figure is list price for the measured tokens. A subscription is not billed per call, and the RPC reads are not costed.
+
+## Next, not built
+
+- **The whole portfolio.** Price every position the owner holds and rank the chores, instead of one position at a time.
+- **Other Uniswap positions.** v3 positions and v4 pools with hooks.
+- **The swap inside the move.** Burn, swap and mint in one transaction. PositionManager has no swap action and Universal Router refuses burns, so this needs a small contract or an EIP-7702 batch.
+- **ENS names for the agents.** One name for the LP agent and one for the orchestrator that signs its plans, each carrying its role. Sepolia moved to ENSv2 during the build; registering worked on a fork, writing the records did not.
+- **Prediction markets and Hyperliquid.** The same check for a market position or a perp hedge: what acting earns against what it costs.
+- **Paid data.** An x402 call for a better quote, shown under "Cost of deciding" beside the model and the gas.
 
 ## Prior work, and what is different
 
