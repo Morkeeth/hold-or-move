@@ -50,6 +50,9 @@
   .scale .k { color: var(--mute); }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 12px 16px; font-size: 15px; margin-bottom: 36px; }
   dt { color: var(--mute); }
+  dl.cost { font-size: 14px; gap: 8px 16px; }
+  dl .k { color: var(--mute); }
+  details.log { margin: -20px 0 36px; border-top: 0; padding-top: 0; }
   dd { text-align: right; }
   .history { list-style: none; padding: 0; margin: 0 0 36px; font-size: 14px; }
   .history li { display: grid; grid-template-columns: 64px 64px 1fr auto; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
@@ -86,6 +89,7 @@ const $ = (s) => document.querySelector(s);
 const usd = (x, d = 2) => (x < 0 ? "−$" : "$") + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (x) => (x >= 0 ? "+" : "") + usd(x);
 const price = (x) => "$" + Math.round(x).toLocaleString("en-US");
+const gwei = (g) => (g < 1 ? g.toFixed(2) : Math.round(g).toString());
 const short = (h) => h.slice(0, 6) + "…" + h.slice(-4);
 const usdAtTick = (t) => Math.pow(1.0001, t) * 1e12;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -184,7 +188,7 @@ function history(id) {
     const move = r.decision.verdict === "MOVE";
     const t = new Date(r.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const n = r.decision.netUsd;
-    return `<li><span class="t num">${t}</span><span class="${move ? "m" : ""}">${move ? "Move" : "Hold"}</span><span class="g">gas <span class="num">${Math.round(r.gas.gwei)}</span> gwei</span><span class="num">${move || n >= 0 ? signed(n) : usd(-n) + " kept"}</span></li>`;
+    return `<li><span class="t num">${t}</span><span class="${move ? "m" : ""}">${move ? "Move" : "Hold"}</span><span class="g">gas <span class="num">${gwei(r.gas.gwei)}</span> gwei</span><span class="num">${move || n >= 0 ? signed(n) : usd(-n) + " kept"}</span></li>`;
   }).join("")}</ul>`;
 }
 
@@ -193,6 +197,20 @@ function sources(r) {
   const gap = Math.abs(r.market.execUsd / r.market.ethUsd - 1);
   const gapNote = gap > 0.01 ? ` The test pool's price is ${(gap * 100).toFixed(1)}% away from mainnet (${price(r.market.ethUsd)}).` : "";
   return `<details class="src"><summary>How this is priced</summary><p>Fees: ${w.swaps.toLocaleString()} real ETH/USDC swaps from the last 24 hours on Ethereum (blocks ${w.fromBlock.toLocaleString()} to ${w.toBlock.toLocaleString()}), replayed from today's price in both directions, so the last day's trend is not assumed to repeat. Swap: ${r.swap.costUsd > 0 ? `${esc(r.swap.venue)} quote at block ${Number(r.swap.quotedAtBlock || r.market.mainnetBlock).toLocaleString()}.` : "none needed."} Gas: ${Number(r.gas.moveUnits).toLocaleString()} units for the move${Number(r.gas.swapUnits) ? ` and ${Number(r.gas.swapUnits).toLocaleString()} for the swap` : ""}, at ${r.gas.gwei.toFixed(2)} gwei ${r.gas.source && r.gas.source !== "mainnet, live" ? "(set by hand for testing)" : "mainnet"}. The position lives on ${esc(chainName(r))}.${gapNote}</p></details>`;
+}
+
+// What the decision itself cost the agent, beside what the move would cost on chain. Shown, never priced into the verdict.
+function deciding(r) {
+  const a = r.ai, small = (x) => (x < 0.01 ? "$" + x.toFixed(4) : usd(x));
+  const model = a?.measured
+    ? `<dt>Model note</dt><dd><span class="num">${small(a.usd)}</span> <span class="k">· ${a.tokensIn.toLocaleString()} in, ${a.tokensOut.toLocaleString()} out</span></dd>`
+    : `<dt>Model note</dt><dd class="k">not measured</dd>`;
+  return `<p class="meta">Cost of deciding</p><dl class="cost">
+      <dt>Gas, if it moves</dt><dd class="num">${usd(r.gas.usd)}</dd>
+      ${model}
+      <dt>Data</dt><dd><span class="num">$0</span> <span class="k">· public reads, no x402 call</span></dd>
+    </dl>
+    ${a?.measured ? `<details class="src log"><summary>The agent's log entry</summary><p>${esc(a.text)}</p><p>${esc(a.model)}, written after the verdict${a.addedAfterTheRun ? ", added to this saved run on " + new Date(a.measuredAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}. Dollars are list price for the measured tokens.</p></details>` : ""}`;
 }
 
 const screens = {
@@ -225,9 +243,10 @@ const screens = {
         <span class="k">Hold earns</span><div class="bar cost" style="width:${w(r.hold.feesUsd)}%"></div><span class="v num">${usd(r.hold.feesUsd)}</span>
         <span class="k">Move earns</span><div class="bar gain" style="width:${w(r.move.feesUsd)}%"></div><span class="v num">${usd(r.move.feesUsd)}</span>
         <span class="k">Move costs</span><div class="bar cost" style="width:${w(d.costUsd)}%;opacity:.35"></div><span class="v num">${usd(d.costUsd)}</span>
-        <span></span><span class="k" style="font-size:13px">swap ${usd(r.swap.costUsd)} · gas ${usd(r.gas.usd)} at ${Math.round(r.gas.gwei)} gwei</span><span></span>
+        <span></span><span class="k" style="font-size:13px">swap ${usd(r.swap.costUsd)} · gas ${usd(r.gas.usd)} at ${gwei(r.gas.gwei)} gwei</span><span></span>
       </div>
       ${rail(r, { showNext: true })}
+      ${deciding(r)}
       <div class="actions">${move
         ? `<button class="go" onclick="go('approve')">Review the move</button>`
         : `<button class="go" onclick="pick('${r.position.tokenId}')">Keep holding</button>`}

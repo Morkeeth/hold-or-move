@@ -10,6 +10,7 @@ import { snapshot, quoteBest } from "./market.ts";
 import { fetchWindow, replayNeutral, type SwapWindow } from "./replay.ts";
 import { amountsFor, liquidityForUsd, priceAt, usdOf, usdPerEth, alignDown } from "./math.ts";
 import { decide, type Policy } from "./decide.ts";
+import { withBrief } from "./llm.ts";
 
 const RECEIPTS = fileURLToPath(new URL("../receipts/", import.meta.url));
 const isFork = EXEC_RPC.includes("127.0.0.1") || EXEC_RPC.includes("localhost");
@@ -160,8 +161,11 @@ export async function decideFor(tokenId: bigint) {
       inventory: { note: "On Sepolia the LP wallet's own tokens stand in for the swap. The wallet tops up what the burn does not return.", needEth: Math.max(0, n0 - h0) / 1e18, needUsdc: Math.max(0, n1 - h1) / 1e6 },
     } : null,
   };
-  save(receipt);
-  return receipt;
+  save(receipt); // the verdict and plan are final here
+  // The admin note runs only now, on the saved receipt. It adds fields; it changes none.
+  const noted = await withBrief(receipt);
+  save(noted);
+  return noted;
 }
 
 function buildMove(pos: Position, plan: any, dl: number, recipient: Address): Hex {

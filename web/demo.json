@@ -1,6 +1,6 @@
 {
  "live": false,
- "frozenAt": "2026-12-05T21:41:11.125Z",
+ "frozenAt": "2026-12-06T12:15:22.485Z",
  "deployment": {
   "chainId": 11155111,
   "fork": false,
@@ -128,7 +128,29 @@
     "paybackHours": null,
     "reason": "Your current range earns $37.84, more than the new one would ($17.09). Moving only adds cost."
    },
-   "plan": null
+   "plan": null,
+   "ai": {
+    "measured": true,
+    "model": "claude-sonnet-5-5",
+    "text": "I replayed 6,215 swaps for position 42985 and compared the $37.84 in fees the current range earns against $17.09 for the new range, then subtracted $1.42 in swap cost and $0.36 in gas, which gives a net of -$22.53 and a HOLD verdict. The figure to watch is ETH at $1,339.49, which sits just $1.34 above the range's upper bound of $1,338.15, since the position is currently out of range and its in-range status depends on that gap.",
+    "tokensIn": 889,
+    "tokensOut": 494,
+    "tokensDetail": {
+     "input": 2,
+     "cacheWrite": 887,
+     "cacheRead": 0
+    },
+    "usd": 0.008492,
+    "ms": 7876,
+    "measuredAt": "2026-12-06T12:14:49.499Z",
+    "source": "Claude Code CLI usage and total_cost_usd fields for this one call. Dollars are list price for these tokens; a subscription is not billed per call.",
+    "addedAfterTheRun": true
+   },
+   "data": {
+    "x402": null,
+    "usd": 0,
+    "note": "No x402 call was made. Swaps, quotes and gas come from public Ethereum RPC reads at no charge."
+   }
   },
   {
    "id": "2026-12-05T21-41-09-42986",
@@ -221,7 +243,29 @@
     "paybackHours": null,
     "reason": "You are already where the move would put you. Moving only adds $0.30 of cost."
    },
-   "plan": null
+   "plan": null,
+   "ai": {
+    "measured": true,
+    "model": "claude-sonnet-5-5",
+    "text": "Checked position 42986 ($19,972.86) against a move, replaying 6,215 swaps: it is in range ($1,274.16 to $1,408.16 with ETH at $1,339.49), and holding or moving both earn the same $62.65 in fees, so moving would only add $0.30 of gas and the HOLD verdict stands. The figure to watch before the next check is ETH's price against the $1,274.16 to $1,408.16 range, since leaving it is what would change the comparison.",
+    "tokensIn": 883,
+    "tokensOut": 161,
+    "tokensDetail": {
+     "input": 2,
+     "cacheWrite": 881,
+     "cacheRead": 0
+    },
+    "usd": 0.005138,
+    "ms": 7336,
+    "measuredAt": "2026-12-06T12:14:41.464Z",
+    "source": "Claude Code CLI usage and total_cost_usd fields for this one call. Dollars are list price for these tokens; a subscription is not billed per call.",
+    "addedAfterTheRun": true
+   },
+   "data": {
+    "x402": null,
+    "usd": 0,
+    "note": "No x402 call was made. Swaps, quotes and gas come from public Ethereum RPC reads at no charge."
+   }
   },
   {
    "id": "2026-12-05T21-40-56-42984",
@@ -365,6 +409,28 @@
     "costQuotedUsd": 8.26,
     "costMinedUsd": 8.21,
     "note": "Mined cost = gas the move actually used plus the quoted swap gas, both at the quote's mainnet gas price, plus the quoted swap cost. The swap is priced on mainnet, not executed on Sepolia."
+   },
+   "ai": {
+    "measured": true,
+    "model": "claude-sonnet-5-5",
+    "text": "I replayed 6,215 swaps over 24 hours for position 42984 ($20,000.60, out of range at $1,817.16 to $2,008.26 with ETH at $1,339.49), and the verdict is MOVE because staying would earn $0 in fees while moving would earn $62.70, against $8.26 in costs ($7.75 swap, $0.51 gas), leaving a net $54.44 that clears the $5.00 floor. The one figure to watch before the next check is the ETH price of $1,339.49 relative to the range's lower bound of $1,817.16, since that gap is what keeps the hold fees at zero.",
+    "tokensIn": 897,
+    "tokensOut": 494,
+    "tokensDetail": {
+     "input": 2,
+     "cacheWrite": 895,
+     "cacheRead": 0
+    },
+    "usd": 0.008524,
+    "ms": 7627,
+    "measuredAt": "2026-12-06T12:14:32.534Z",
+    "source": "Claude Code CLI usage and total_cost_usd fields for this one call. Dollars are list price for these tokens; a subscription is not billed per call.",
+    "addedAfterTheRun": true
+   },
+   "data": {
+    "x402": null,
+    "usd": 0,
+    "note": "No x402 call was made. Swaps, quotes and gas come from public Ethereum RPC reads at no charge."
    }
   }
  ]
