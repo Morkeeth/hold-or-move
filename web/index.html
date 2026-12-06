@@ -215,6 +215,14 @@ function deciding(r) {
     ${a?.measured ? `<details class="src log"><summary>The agent's log entry</summary><p>${esc(a.text)}</p><p>${esc(a.model)}, written after the verdict${a.addedAfterTheRun ? ", added to this saved run on " + new Date(a.measuredAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}. Tokens in include the CLI&#39;s own fixed prompt. Dollars are list price for the measured tokens, cache write included; nothing was billed per call.</p></details>` : ""}`;
 }
 
+// The two keys by ENS name, when the run used names. Each links to its record on the ENS app.
+function ens(name) { return `<a class="link" href="https://sepolia.app.ens.domains/${esc(name)}" target="_blank" rel="noopener">${esc(name)}</a>`; }
+function names(r, sent) {
+  const p = r.policy || {};
+  if (!p.agentName) return "";
+  return `<dt>${sent ? "Sent by" : "Agent"}</dt><dd>${ens(p.agentName)}</dd><dt>Signed by</dt><dd>${ens(p.orchestratorName)}</dd>`;
+}
+
 const screens = {
   position(r) {
     const p = r.position;
@@ -266,10 +274,11 @@ const screens = {
         <dt>Expected cost</dt><dd class="num">${usd(r.decision.costUsd)}</dd>
         <dt>Signed limit</dt><dd class="num">${usd(p.maxCostCents / 100)}</dd>
         <dt>Valid until</dt><dd class="num">${ex.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</dd>
+        ${names(r, false)}
       </dl>
       <div class="actions"><button class="go blue" onclick="doApprove()" ${view.busy ? "disabled" : ""}>Approve</button>
         <button class="quiet" onclick="go('decision')">Not now</button><span class="status">${esc(view.busy)}</span></div>
-      <details class="src"><summary>What you sign</summary><p>You sign this exact move. The agent cannot change the range, the size or the limit, and it refuses to send after the time above. One transaction to the Uniswap v4 PositionManager closes the old range and opens the new one.</p></details>`;
+      <details class="src"><summary>What you sign</summary><p>You sign this exact move. The agent cannot change the range, the size or the limit, and it refuses to send after the time above. One transaction to the Uniswap v4 PositionManager closes the old range and opens the new one.${r.policy?.agentName ? " Before signing and again before sending, both ENS names are resolved: the agent sends only from the address its name points to, and the signature counts only if it comes from the address the orchestrator&#39;s name points to." : ""}</p></details>`;
   },
   mined(r) {
     const e = r.execution, c = r.reconcile;
@@ -281,6 +290,7 @@ const screens = {
         <dt>Cost, quoted</dt><dd class="num">${usd(c.costQuotedUsd)}</dd>
         <dt>Cost, with mined gas</dt><dd class="num">${usd(c.costMinedUsd)}</dd>
         <dt>Range as signed</dt><dd>${c.rangeMatches ? "yes" : "no"}</dd>
+        ${names(r, true)}
       </dl>
       <div class="actions"><button class="go" onclick="pick('${e.newTokenId}')">Check again</button>
         ${r.chain.fork ? `<span class="status num">${short(e.tx)}</span>` : `<a class="link" href="${r.chain.explorer}/tx/${e.tx}" target="_blank" rel="noopener">View transaction</a>`}</div>

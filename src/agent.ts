@@ -11,10 +11,11 @@ import { fetchWindow, replayNeutral, type SwapWindow } from "./replay.ts";
 import { amountsFor, liquidityForUsd, priceAt, usdOf, usdPerEth, alignDown } from "./math.ts";
 import { decide, type Policy } from "./decide.ts";
 import { withBrief } from "./llm.ts";
+import { resolveAgent, type Identity } from "./ens.ts";
 
 const RECEIPTS = fileURLToPath(new URL("../receipts/", import.meta.url));
 const isFork = EXEC_RPC.includes("127.0.0.1") || EXEC_RPC.includes("localhost");
-const policy: Policy & { owner: string } = JSON.parse(readFileSync(new URL("../policy.json", import.meta.url), "utf8"));
+const policy: Policy & { owner: string; agentName?: string; orchestratorName?: string } = JSON.parse(readFileSync(new URL("../policy.json", import.meta.url), "utf8"));
 if (policy.horizonHours !== 24) throw new Error("policy.json: horizonHours must be 24; the replay window is one day");
 const json = (x: unknown) => JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2);
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -36,6 +37,18 @@ function windowStats(w: SwapWindow) {
     fromBlock: w.fromBlock, toBlock: w.toBlock, swaps: w.swaps.length, volumeUsd: Math.round(vol),
     startUsd: r2(ethUsdAt(w.swaps[0].t)), endUsd: r2(ethUsdAt(w.swaps[w.swaps.length - 1].t)), fetchedAt: w.fetchedAt,
   };
+}
+
+/**
+ * Both keys, by ENS name, resolved now. Refuses unless the agent's name resolves to the sending wallet and the
+ * orchestrator's name resolves to the pinned owner in policy.json. Without names in policy.json, returns null.
+ */
+async function identities(agentAddress: string): Promise<{ agent: Identity; orchestrator: Identity } | null> {
+  if (!policy.agentName || !policy.orchestratorName) return null;
+  const [agent, orchestrator] = await Promise.all([resolveAgent(policy.agentName), resolveAgent(policy.orchestratorName)]);
+  if (agent.address.toLowerCase() !== agentAddress.toLowerCase()) throw new Error(`${agent.name} resolves to ${agent.address}, not this agent ${agentAddress}`);
+  if (orchestrator.address.toLowerCase() !== policy.owner.toLowerCase()) throw new Error(`${orchestrator.name} resolves to ${orchestrator.address}, not the owner in policy.json`);
+  return { agent, orchestrator };
 }
 
 /** GAS_GWEI_OVERRIDE tests the screens on a fork. It is refused on a public chain. */
@@ -197,8 +210,10 @@ export async function approve(id: string) {
   const r = load(id);
   if (r.status !== "AWAITING_APPROVAL") throw new Error(`nothing to approve: status ${r.status}`);
   const owner = privateKeyToAccount(loadKey("owner"));
+  const ids = await identities(r.plan.recipient); // the orchestrator signs only for the agent its name points to
+  if (ids && ids.orchestrator.address.toLowerCase() !== owner.address.toLowerCase()) throw new Error(`${ids.orchestrator.name} does not resolve to this signing key`);
   const signature = await owner.signTypedData({ domain, types, primaryType: "Move", message: moveMessage(r.plan) });
-  r.approval = { signer: owner.address, signature, at: new Date().toISOString() };
+  r.approval = { signer: owner.address, signature, at: new Date().toISOString(), ...(ids ? { identity: ids } : {}) };
   r.status = "APPROVED";
   save(r);
   return r;
@@ -210,6 +225,8 @@ export async function execute(id: string) {
   const signer = await recoverTypedDataAddress({ domain, types, primaryType: "Move", message: moveMessage(r.plan), signature: r.approval.signature as Hex });
   if (signer.toLowerCase() !== policy.owner.toLowerCase()) throw new Error(`approval signed by ${signer}, not the owner ${policy.owner}`);
   if (Date.now() / 1000 > r.plan.deadline) throw new Error("approval expired");
+  const ids = await identities(walletFor("agent").account.address); // names resolved now, at send time
+  if (ids && ids.orchestrator.address.toLowerCase() !== signer.toLowerCase()) throw new Error(`approval not signed by ${ids.orchestrator.name}`);
 
   // Refuse if the position changed since the owner looked at it.
   const pos = await readPosition(BigInt(r.plan.tokenId));
@@ -251,7 +268,7 @@ export async function execute(id: string) {
     walletDelta: { eth: Number(after[0] - before[0]) / 1e18, usdc: Number(after[1] - before[1]) / 1e6 },
     costCheckUsd: r2(costNow),
     newTokenId: newId.toString(), newTickLower: np.tl, newTickUpper: np.tu, newLiquidity: np.liquidity.toString(),
-    oldBurned: true, minedAt: new Date().toISOString(),
+    oldBurned: true, minedAt: new Date().toISOString(), ...(ids ? { identity: ids } : {}),
   };
   r.reconcile = {
     gasUnitsQuoted: r.gas.moveUnits, gasUnitsMined: rc.gasUsed.toString(),
