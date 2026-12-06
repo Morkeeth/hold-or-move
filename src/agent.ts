@@ -163,9 +163,11 @@ export async function decideFor(tokenId: bigint) {
   };
   save(receipt); // the verdict and plan are final here
   // The admin note runs only now, on the saved receipt. It adds fields; it changes none.
-  const noted = await withBrief(receipt);
-  save(noted);
-  return noted;
+  const { ai, data } = await withBrief(receipt);
+  const fresh = load(receipt.id); // re-read: an approval may have landed while the note was written
+  fresh.ai = ai; fresh.data = data;
+  save(fresh);
+  return fresh;
 }
 
 function buildMove(pos: Position, plan: any, dl: number, recipient: Address): Hex {

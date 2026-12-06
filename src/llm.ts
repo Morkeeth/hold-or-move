@@ -2,7 +2,7 @@
 // It runs after decide() and after the receipt is saved. Nothing it returns reaches the decision,
 // the plan or the signed struct. Its token use and price are measured and shown beside gas.
 import { execFile } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,7 @@ export type Brief = {
   tokensIn?: number; // everything the model read: our prompt plus the CLI's own fixed prompt
   tokensOut?: number;
   tokensDetail?: { input: number; cacheWrite: number; cacheRead: number };
+  thinkingTokens?: number | null; // part of tokensOut, when the CLI reports it
   usd?: number; // list price for the measured tokens, as reported by the CLI
   ms?: number;
   measuredAt?: string;
@@ -40,9 +41,11 @@ export const cliRunner: Runner = (system, prompt, model) => new Promise((ok, fai
   const cwd = mkdtempSync(join(tmpdir(), "hom-llm-"));
   const p = execFile("claude", ["-p", "--model", model, "--system-prompt", system, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--output-format", "json"],
     { cwd, timeout: 120_000, maxBuffer: 4 << 20 }, (err, out) => {
+      rmSync(cwd, { recursive: true, force: true });
       if (err) return fail(err);
       try { ok(JSON.parse(out)); } catch (e) { fail(e); }
     });
+  p.stdin?.on("error", fail); // a child that exits early must not crash the agent
   p.stdin?.end(prompt);
 });
 
@@ -55,10 +58,12 @@ export async function brief(r: any, run: Runner = cliRunner): Promise<Brief> {
     const u = j.usage ?? {};
     const detail = { input: u.input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0 };
     if (j.is_error || typeof j.result !== "string") throw new Error("model returned no text");
+    const n = (x: unknown) => { if (typeof x !== "number" || !Number.isFinite(x) || x < 0) throw new Error("usage field missing"); return x; };
+    n(u.input_tokens); n(u.output_tokens); n(j.total_cost_usd);
     return {
       measured: true, model, text: j.result.trim(),
       tokensIn: detail.input + detail.cacheWrite + detail.cacheRead, tokensOut: u.output_tokens ?? 0, tokensDetail: detail,
-      usd: typeof j.total_cost_usd === "number" ? j.total_cost_usd : undefined,
+      usd: j.total_cost_usd, thinkingTokens: u.output_tokens_details?.thinking_tokens ?? null,
       ms: Date.now() - t0, measuredAt: new Date().toISOString(),
       source: "Claude Code CLI usage and total_cost_usd fields for this one call. Dollars are list price for these tokens; a subscription is not billed per call.",
     };
@@ -71,7 +76,7 @@ export async function brief(r: any, run: Runner = cliRunner): Promise<Brief> {
 export const DATA_COST = {
   x402: null as null,
   usd: 0,
-  note: "No x402 call was made. Swaps, quotes and gas come from public Ethereum RPC reads at no charge.",
+  note: "No x402 payment was made. Swaps, quotes and gas come from public Ethereum RPC reads; their cost is not measured.",
 };
 
 /** Attach the note to a finished receipt. Only the new fields change. */
