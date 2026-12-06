@@ -12,7 +12,8 @@ import { ENS, resolveAgent } from "../src/ens.ts";
 import { EXEC_RPC } from "../src/config.ts";
 
 const isFork = EXEC_RPC.includes("127.0.0.1") || EXEC_RPC.includes("localhost");
-const label = process.argv[2] ?? "holdormove";
+const label = process.argv[2];
+if (!label) throw new Error("usage: scripts/ens.ts <label>  (registers <label>-lp.eth and <label>-orchestrator.eth)");
 const ROLE_ALL = 97433442466041370085516424616860560815230619921n; // the role bitmap a real PermissionedResolver deploy on Sepolia grants its owner (tx 0x281de11a)
 const wallet = walletFor("agent");
 const agent = wallet.account.address;
@@ -100,6 +101,8 @@ if (todo.length) {
 }
 const out = { agent: await resolveAgent(`${agents.lp.name}.eth`), orchestrator: await resolveAgent(`${agents.orchestrator.name}.eth`), txs, fork: isFork, at: new Date().toISOString() };
 if (!isFork) writeFileSync("deployments/ens-sepolia.json", JSON.stringify(out, null, 2));
+if (out.agent.address.toLowerCase() !== agent.toLowerCase() || out.orchestrator.address.toLowerCase() !== orchestrator.toLowerCase())
+  throw new Error("a name resolves to someone else's key; policy.json left unchanged");
 const policy = JSON.parse(readFileSync("policy.json", "utf8"));
 policy.agentName = `${agents.lp.name}.eth`; policy.orchestratorName = `${agents.orchestrator.name}.eth`;
 writeFileSync("policy.json", JSON.stringify(policy, null, 2) + "\n");
