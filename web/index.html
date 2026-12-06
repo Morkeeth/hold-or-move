@@ -73,6 +73,14 @@
   .status { font-size: 14px; color: var(--mute); min-height: 20px; }
   .screen { animation: in 260ms ease-out; }
   @keyframes in { from { transform: translateY(6px); } to { transform: none; } }
+  .ens { border-top: 1px solid var(--line); padding-top: 32px; margin: 8px 0 36px; }
+  .ens h2 { font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 8px; }
+  .ens dl.cost { margin-bottom: 20px; }
+  .ens dd.role { font-size: 13px; color: var(--mute); max-width: 22em; }
+  .ens .verdict { margin-top: 4px; }
+  .ens .reason { font-size: 15px; margin-bottom: 8px; }
+  .try { display: flex; gap: 12px; align-items: center; font-size: 14px; }
+  .try input { flex: 1; font: 400 14px "Geist Mono", monospace; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; }
   @media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
   @media (max-width: 420px) { h1 { font-size: 26px; } .big { font-size: 54px; } header { margin-bottom: 40px; } header nav { gap: 12px; font-size: 13px; } }
 </style>
@@ -84,6 +92,7 @@
     <nav id="nav"></nav>
   </header>
   <section id="screen" class="screen"></section>
+  <section id="ens" class="ens"></section>
   <footer>An agent for the admin of one Uniswap v4 position. It checks the position, prices the move, and holds unless the move pays.</footer>
 </main>
 <script>
@@ -342,5 +351,6 @@ async function refresh() { if (state.live) await loadState(); }
   render();
 })();
 </script>
+<script type="module" src="ens.js"></script>
 </body>
 </html>

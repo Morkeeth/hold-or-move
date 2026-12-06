@@ -10,3 +10,6 @@ for e in src/cli.ts src/server.ts scripts/setup.ts; do
     --banner:js="import { createRequire } from 'module'; const require = createRequire(import.meta.url);" --log-level=warning
 done
 echo built: dist/*.mjs
+# The demo page's live ENS check, for the browser. Committed to web/ so GitHub Pages serves it with no build step.
+"$ES" src/web-ens.ts --bundle --platform=browser --format=esm --target=es2020 --minify --outfile=web/ens.js --log-level=warning
+echo built: web/ens.js
