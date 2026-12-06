@@ -4,7 +4,9 @@
 // through the ENS Universal Resolver.
 import { type Address } from "viem";
 import { normalize } from "viem/ens";
-import { pub } from "./chain.ts";
+import { createPublicClient, http } from "viem";
+import { sepolia } from "viem/chains";
+import { EXEC_RPC } from "./config.ts";
 
 /** ENSv2 on Sepolia, from docs.ens.domains/learn/deployments (read 6 Dec 2026). */
 export const ENS = {
@@ -15,6 +17,9 @@ export const ENS = {
   paymentToken: "0x240b0316df57887dbbe58b586508b19e633a14aa" as Address, // MockUSDC, the test rent token
   app: "https://sepolia.app.ens.domains",
 };
+
+/** No CCIP-Read: a resolver cannot make this agent fetch an arbitrary URL. */
+const pub = createPublicClient({ chain: sepolia, transport: http(EXEC_RPC, { timeout: 60_000 }), ccipRead: false });
 
 export type Identity = { name: string; address: Address; role: string };
 

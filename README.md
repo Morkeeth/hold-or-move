@@ -1,6 +1,6 @@
 # Hold or Move
 
-![The decision screen: move, $54.44 more than holding after swap and gas](docs/decision.png)
+![The decision screen: move, $260.90 more than holding after swap and gas](docs/decision.png)
 
 An agent for a Uniswap v4 liquidity position. It tells the owner whether moving the position pays for itself, and holds when it does not.
 
@@ -17,11 +17,22 @@ A concentrated position earns fees only while the price is inside its range. Whe
 
 The screen leads with one number: what the move earns over holding after swap and gas, or what holding keeps.
 
+## Names for the agents (ENS)
+
+Two keys act in a move, and each has an ENS name on Sepolia (ENSv2):
+
+| Name | Resolves to | Role record |
+|---|---|---|
+| `holdormove-lp.eth` | the agent wallet that sends the move | LP agent. Prices HOLD against one bounded move; sends only moves the orchestrator signed |
+| `holdormove-orchestrator.eth` | the key that signs approvals | Orchestrator. Signs or refuses the LP agent's plans for the owner, within the owner's policy |
+
+The names are in `policy.json`. Before the orchestrator signs, and again before the agent sends, both names are resolved live through the ENS Universal Resolver. The orchestrator signs only for the address the agent's name points to. The agent sends only from that address, and only if the signature comes from the address the orchestrator's name points to. Both checks sit on top of the pinned owner in `policy.json`, so changing a record can block a move but cannot approve one. Each name has its own PermissionedResolver, deployed through the ENS VerifiableFactory (`scripts/ens.ts`). Resolution runs with CCIP-Read off (`src/ens.ts`).
+
 ## What deciding costs
 
 After the verdict, a model writes the owner a two-sentence log entry: what was checked, why the verdict came out that way, and the one figure to watch. It runs after the decision is saved and adds two fields only. It cannot change the verdict, the plan or the signed transaction (`src/llm.ts`, `test/llm.test.ts`).
 
-Each record keeps the model's tokens in and out, the reasoning tokens when the CLI reports them, and the list price of those tokens, read from the Claude Code CLI usage fields for that one call. The tokens in include the CLI's own fixed prompt. The recorded Sepolia run predates the note, so its three notes were added afterwards from the saved facts by `scripts/annotate.ts`, and each says so. They took 883 to 897 tokens in and 161 to 494 out, $0.005 to $0.009 at list price. The move's estimated gas on that run was $0.30 to $0.51. The saved run is `web/demo.json`.
+Each record keeps the model's tokens in and out, the reasoning tokens when the CLI reports them, and the list price of those tokens, read from the Claude Code CLI usage fields for that one call. The tokens in include the CLI's own fixed prompt. On the recorded Sepolia run (6 Dec) the four notes took 882 to 906 tokens in and 164 to 575 out, up to 379 of them reasoning, $0.005 to $0.009 each at list price. The move's estimated gas on the same checks was $0.68 to $1.13. The saved run is `web/demo.json`.
 
 No data is bought. Every input is a public RPC read, and no x402 payment is made. The screen shows the model and the data under "Cost of deciding", with the move's gas beside them for scale.
 
@@ -96,7 +107,7 @@ Owner settings live in `policy.json`: the owner address, the smallest net gain w
 - The swap is quoted once, at decision time, and is not re-quoted at send time. The cost cap re-checks gas only.
 - It is built for ETH/USDC. It refuses pools whose tokens are not 18 and 6 decimals, but does not check token identity.
 - The demo owner key sits on the same machine. In use, the owner signs on their own device.
-- The agent wallet holds the position NFT in this demo. The signature is checked by the agent, not by a contract.
+- The agent wallet holds the position NFT in this demo. The signature and the ENS names are checked by the agent, not by a contract. The agent wallet owns both names, so in this demo it could re-point the orchestrator's record; the pinned owner check still refuses such a signature.
 - The log entry's dollar figure is list price for the measured tokens. A subscription is not billed per call, and the RPC reads are not costed.
 
 ## Next, not built
@@ -104,7 +115,6 @@ Owner settings live in `policy.json`: the owner address, the smallest net gain w
 - **The whole portfolio.** Price every position the owner holds and rank the chores, instead of one position at a time.
 - **Other Uniswap positions.** v3 positions and v4 pools with hooks.
 - **The swap inside the move.** Burn, swap and mint in one transaction. PositionManager has no swap action and Universal Router refuses burns, so this needs a small contract or an EIP-7702 batch.
-- **ENS names for the agents.** A name for the agent and one for the key that approves its moves, each carrying its role, checked before every send.
 - **Prediction markets and Hyperliquid.** The same check for a market position or a perp hedge: what acting earns against what it costs.
 - **Paid data.** An x402 call for a better quote, shown under "Cost of deciding" beside the model and the gas.
 

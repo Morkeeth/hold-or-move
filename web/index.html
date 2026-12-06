@@ -218,9 +218,10 @@ function deciding(r) {
 // The two keys by ENS name, when the run used names. Each links to its record on the ENS app.
 function ens(name) { return `<a class="link" href="https://sepolia.app.ens.domains/${esc(name)}" target="_blank" rel="noopener">${esc(name)}</a>`; }
 function names(r, sent) {
-  const p = r.policy || {};
-  if (!p.agentName) return "";
-  return `<dt>${sent ? "Sent by" : "Agent"}</dt><dd>${ens(p.agentName)}</dd><dt>Signed by</dt><dd>${ens(p.orchestratorName)}</dd>`;
+  const id = sent ? r.execution?.identity : null; // after the send, the names as resolved at send time
+  const agent = id?.agent?.name ?? r.policy?.agentName, signer = id?.orchestrator?.name ?? r.policy?.orchestratorName;
+  if (!agent || (sent && !id)) return "";
+  return `<dt>${sent ? "Sent by" : "Agent"}</dt><dd>${ens(agent)}</dd><dt>Signed by</dt><dd>${ens(signer)}</dd>`;
 }
 
 const screens = {

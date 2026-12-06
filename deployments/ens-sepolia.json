@@ -1,0 +1,14 @@
+{
+  "agent": {
+    "name": "holdormove-lp.eth",
+    "address": "0x37Bec7930DD8e03dc6c243f7cfDed07c36B8f3a7",
+    "resolver": "0x87701394ec09510012b7B35139c393c5465ce124"
+  },
+  "orchestrator": {
+    "name": "holdormove-orchestrator.eth",
+    "address": "0x2E0000a9e4F78810C3208837518CAcbD55897aE5",
+    "resolver": "0x7F34873b4597565A968c76C88C625240Bffc69a3"
+  },
+  "registeredAt": "2026-12-06T13:09Z",
+  "checkedWith": "scripts/ens-check.ts through the ENS Universal Resolver, CCIP-Read off"
+}

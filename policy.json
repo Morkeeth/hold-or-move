@@ -1,5 +1,7 @@
 {
   "owner": "0x2E0000a9e4F78810C3208837518CAcbD55897aE5",
   "minNetUsd": 5,
-  "horizonHours": 24
+  "horizonHours": 24,
+  "agentName": "holdormove-lp.eth",
+  "orchestratorName": "holdormove-orchestrator.eth"
 }

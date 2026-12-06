@@ -44,7 +44,8 @@ function windowStats(w: SwapWindow) {
  * orchestrator's name resolves to the pinned owner in policy.json. Without names in policy.json, returns null.
  */
 async function identities(agentAddress: string): Promise<{ agent: Identity; orchestrator: Identity } | null> {
-  if (!policy.agentName || !policy.orchestratorName) return null;
+  if (!policy.agentName && !policy.orchestratorName) return null;
+  if (!policy.agentName || !policy.orchestratorName) throw new Error("policy.json: set both agentName and orchestratorName, or neither");
   const [agent, orchestrator] = await Promise.all([resolveAgent(policy.agentName), resolveAgent(policy.orchestratorName)]);
   if (agent.address.toLowerCase() !== agentAddress.toLowerCase()) throw new Error(`${agent.name} resolves to ${agent.address}, not this agent ${agentAddress}`);
   if (orchestrator.address.toLowerCase() !== policy.owner.toLowerCase()) throw new Error(`${orchestrator.name} resolves to ${orchestrator.address}, not the owner in policy.json`);
@@ -248,27 +249,48 @@ export async function execute(id: string) {
   const costNow = r.swap.costUsd + ((Number(gasNow) + Number(r.gas.swapUnits)) * gp / 1e18) * fresh.ethUsd;
   if (costNow * 100 > p.maxCostCents) throw new Error(`cost now ${costNow.toFixed(2)} is above the signed limit`);
 
-  const tokens = [pos.key.currency0, pos.key.currency1];
-  const bal = () => Promise.all(tokens.map((a) => pub.readContract({ address: a, abi: erc20, functionName: "balanceOf", args: [wallet.account.address] })));
-  const before = await bal();
+  const before = await balances(pos, wallet.account.address);
   const hash = await wallet.sendTransaction({ to: SEPOLIA.positionManager, data });
-  r.status = "SUBMITTED"; r.execution = { tx: hash, sentAt: new Date().toISOString() }; save(r); // a timeout below must not lose the hash
-  const rc = await pub.waitForTransactionReceipt({ hash, timeout: 300_000 });
-  if (rc.status !== "success") { r.status = "REVERTED"; r.execution = { tx: hash }; save(r); throw new Error(`move reverted: ${hash}`); }
+  // Everything the reconcile needs is saved with the hash, so a timeout or a lagging node cannot lose the move.
+  r.status = "SUBMITTED";
+  r.execution = { tx: hash, sentAt: new Date().toISOString(), before: before.map(String), costCheckUsd: r2(costNow), ...(ids ? { identity: ids } : {}) };
+  save(r);
+  return finishMined(r);
+}
 
+const balances = (pos: Position, who: Address) =>
+  Promise.all([pos.key.currency0, pos.key.currency1].map((a) => pub.readContract({ address: a, abi: erc20, functionName: "balanceOf", args: [who] })));
+
+/** Read with retries: a public RPC can answer from a node a block behind the receipt. */
+async function settled<T>(f: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await f(); } catch (e) { if (i >= 5) throw e; await new Promise((ok) => setTimeout(ok, 3000)); }
+  }
+}
+
+/** Finish a sent move: wait for its receipt, read the new position, reconcile quoted against mined. */
+async function finishMined(r: any) {
+  const p = r.plan, hash = r.execution.tx as Hex;
+  const rc = await pub.waitForTransactionReceipt({ hash, timeout: 300_000 });
+  if (rc.status !== "success") { r.status = "REVERTED"; save(r); throw new Error(`move reverted: ${hash}`); }
   const minted = parseEventLogs({ abi: posmAbi, logs: rc.logs, eventName: "Transfer" }).find((l) => l.args.from === "0x0000000000000000000000000000000000000000");
   const newId = minted!.args.id;
-  const np = await readPosition(newId);
-  const after = await bal();
+  const np = await settled(async () => { // a node a block behind returns an empty range for a fresh token
+    const x = await readPosition(newId);
+    if (x.tl === x.tu || x.liquidity === 0n) throw new Error(`position #${newId} not readable yet`);
+    return x;
+  });
+  const before = r.execution.before?.map((x: string) => BigInt(x));
+  const after = await settled(() => balances(np, p.recipient));
   // Same mainnet gas price and ETH price as the quote, so the only thing that changes is the gas actually used.
   const minedGasUsd = ((Number(rc.gasUsed) + Number(r.gas.swapUnits)) * r.gas.gwei / 1e9) * r.market.ethUsd;
+  const { before: _b, ...sent } = r.execution;
   r.execution = {
-    tx: hash, block: rc.blockNumber.toString(), gasUsed: rc.gasUsed.toString(),
+    ...sent, block: rc.blockNumber.toString(), gasUsed: rc.gasUsed.toString(),
     gasPaidSepoliaEth: Number(rc.gasUsed * rc.effectiveGasPrice) / 1e18,
-    walletDelta: { eth: Number(after[0] - before[0]) / 1e18, usdc: Number(after[1] - before[1]) / 1e6 },
-    costCheckUsd: r2(costNow),
+    walletDelta: before ? { eth: Number(after[0] - before[0]) / 1e18, usdc: Number(after[1] - before[1]) / 1e6 } : null,
     newTokenId: newId.toString(), newTickLower: np.tl, newTickUpper: np.tu, newLiquidity: np.liquidity.toString(),
-    oldBurned: true, minedAt: new Date().toISOString(), ...(ids ? { identity: ids } : {}),
+    oldBurned: true, minedAt: new Date().toISOString(),
   };
   r.reconcile = {
     gasUnitsQuoted: r.gas.moveUnits, gasUnitsMined: rc.gasUsed.toString(),
@@ -280,4 +302,11 @@ export async function execute(id: string) {
   r.status = "MINED";
   save(r);
   return r;
+}
+
+/** Finish a move that was sent but not reconciled. It never sends anything. */
+export async function resume(id: string) {
+  const r = load(id);
+  if (r.status !== "SUBMITTED") throw new Error(`nothing to resume: status ${r.status}`);
+  return finishMined(r);
 }
