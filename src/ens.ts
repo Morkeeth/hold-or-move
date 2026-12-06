@@ -21,7 +21,8 @@ export const ENS = {
 /** No CCIP-Read: a resolver cannot make this agent fetch an arbitrary URL. */
 const pub = createPublicClient({ chain: sepolia, transport: http(EXEC_RPC, { timeout: 60_000 }), ccipRead: false });
 
-export type Identity = { name: string; address: Address; role: string };
+export type { Identity } from "./identity.ts";
+import type { Identity } from "./identity.ts";
 
 export async function resolveAgent(name: string): Promise<Identity> {
   const n = normalize(name);

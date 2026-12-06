@@ -12,6 +12,7 @@ import { amountsFor, liquidityForUsd, priceAt, usdOf, usdPerEth, alignDown } fro
 import { decide, type Policy } from "./decide.ts";
 import { withBrief } from "./llm.ts";
 import { resolveAgent, type Identity } from "./ens.ts";
+import { refusal } from "./identity.ts";
 
 const RECEIPTS = fileURLToPath(new URL("../receipts/", import.meta.url));
 const isFork = EXEC_RPC.includes("127.0.0.1") || EXEC_RPC.includes("localhost");
@@ -40,15 +41,15 @@ function windowStats(w: SwapWindow) {
 }
 
 /**
- * Both keys, by ENS name, resolved now. Refuses unless the agent's name resolves to the sending wallet and the
- * orchestrator's name resolves to the pinned owner in policy.json. Without names in policy.json, returns null.
+ * Both keys, by ENS name, resolved now. Refuses unless the agent's name resolves to the sending wallet, the
+ * orchestrator's name resolves to the pinned owner in policy.json, and each role record carries its role (src/identity.ts). Without names in policy.json, returns null.
  */
 async function identities(agentAddress: string): Promise<{ agent: Identity; orchestrator: Identity } | null> {
   if (!policy.agentName && !policy.orchestratorName) return null;
   if (!policy.agentName || !policy.orchestratorName) throw new Error("policy.json: set both agentName and orchestratorName, or neither");
   const [agent, orchestrator] = await Promise.all([resolveAgent(policy.agentName), resolveAgent(policy.orchestratorName)]);
-  if (agent.address.toLowerCase() !== agentAddress.toLowerCase()) throw new Error(`${agent.name} resolves to ${agent.address}, not this agent ${agentAddress}`);
-  if (orchestrator.address.toLowerCase() !== policy.owner.toLowerCase()) throw new Error(`${orchestrator.name} resolves to ${orchestrator.address}, not the owner in policy.json`);
+  const no = refusal({ agent, orchestrator }, { agentAddress, ownerAddress: policy.owner });
+  if (no) throw new Error(no);
   return { agent, orchestrator };
 }
 
