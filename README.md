@@ -31,7 +31,7 @@ The swap is priced on mainnet and not executed on Sepolia, so the mined cost is 
 python3 -m http.server -d web 8000      # then open http://localhost:8000
 ```
 
-No install and no wallet. The page plays the saved Sepolia run and resolves both ENS names live on Sepolia. Tests: `npm install && npm test`. The full local run is under [Run it](#run-it).
+No install and no wallet. The page plays the saved Sepolia run and resolves both ENS names live on Sepolia. Tests on Node 20 or later: `npm install && npm test`. The full local run is under [Run it](#run-it).
 
 ## Example
 
@@ -50,7 +50,7 @@ With Hold or Move, the agent has already priced it. The screen says "Move, +$260
 | ENS: names registered and resolving | `holdormove-lp.eth` and `holdormove-orchestrator.eth` on Sepolia ENSv2, each with its own PermissionedResolver (`deployments/ens-sepolia.json`). Mainnet: not registered |
 | ENS: functional demo, no hard-coded values | The demo page resolves address, resolver and role record through the Universal Resolver on every load, and reads the sender of Move A from the chain (`src/web-ens.ts`) |
 | ENS: a working live demo link | https://morkeeth.github.io/hold-or-move/ |
-| Tests | `npm test`: 20 tests, including 5 for the ENS refusal (`test/identity.test.ts`) |
+| Tests | `npm test`: 21 tests, including 6 for the ENS refusal (`test/identity.test.ts`) |
 
 ![The decision screen: move, $260.90 more than holding after swap and gas, projected over 24 hours](docs/decision.png)
 

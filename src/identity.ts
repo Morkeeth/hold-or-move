@@ -11,8 +11,8 @@ export function refusal(
 ): string | null {
   const { agent, orchestrator } = ids;
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  if (!same(agent.address, expect.agentAddress)) return `${agent.name} resolves to ${agent.address}, not this agent ${expect.agentAddress}`;
-  if (!same(orchestrator.address, expect.ownerAddress)) return `${orchestrator.name} resolves to ${orchestrator.address}, not the owner in policy.json`;
+  if (!same(agent.address, expect.agentAddress)) return `${agent.name} resolves to ${agent.address || "no address"}, not this agent ${expect.agentAddress}`;
+  if (!same(orchestrator.address, expect.ownerAddress)) return `${orchestrator.name} resolves to ${orchestrator.address || "no address"}, not the owner in policy.json`;
   if (!agent.role.startsWith(ROLE.agent)) return `${agent.name} has role "${agent.role || "none"}", not "${ROLE.agent}"`;
   if (!orchestrator.role.startsWith(ROLE.orchestrator)) return `${orchestrator.name} has role "${orchestrator.role || "none"}", not "${ROLE.orchestrator}"`;
   return null;

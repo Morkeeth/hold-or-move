@@ -5,7 +5,7 @@ Hold or Move is an agent for one Uniswap v4 liquidity position. It prices a re-c
 ## Run
 
 - Demo, no install: `python3 -m http.server -d web 8000`, then open http://localhost:8000. Live copy: https://morkeeth.github.io/hold-or-move/
-- Tests: `npm install && npm test` (20 tests, no network).
+- Tests on Node 20 or later: `npm install && npm test` (21 tests, no network).
 - Build: `npm run build` bundles `src/` into `dist/` and the page's ENS check into `web/ens.js`.
 - Full local run on a Sepolia fork: see "Run it" in README.md. Needs Foundry.
 

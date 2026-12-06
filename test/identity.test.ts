@@ -23,3 +23,7 @@ test("right address, wrong or blank role record: refuse", () => {
   assert.match(refusal({ agent: { ...lp, role: "Orchestrator. Signs." }, orchestrator: orch }, expect)!, /not "LP agent"/);
   assert.match(refusal({ agent: lp, orchestrator: { ...orch, role: "" } }, expect)!, /role "none"/);
 });
+
+test("an unregistered name: refuse, and say it has no address", () => {
+  assert.match(refusal({ agent: { name: "nobody.eth", address: "", role: "" }, orchestrator: orch }, expect)!, /no address/);
+});
