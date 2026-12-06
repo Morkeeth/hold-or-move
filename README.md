@@ -10,7 +10,7 @@ On Sepolia on 6 Dec 2026 it moved two positions, and the next check on each said
 |---|---|
 | Live demo (resolves both ENS names in your browser) | https://morkeeth.github.io/hold-or-move/ |
 | The refusal, live | https://morkeeth.github.io/hold-or-move/#wrong |
-| Video (ENS part at 1:05) | https://ethglobal.com/showcase/hold-or-move-xf62z |
+| Video, on the ETHGlobal showcase page (ENS part at 1:05) | https://ethglobal.com/showcase/hold-or-move-xf62z |
 | Move A, $20,000 position | [Sepolia tx 0x0479…939e](https://sepolia.etherscan.io/tx/0x0479d7d0c66a78652b08a71e5043c2df9987f7e4bd9c80cf22a9369e204e939e) |
 | Move B, $5,000 position | [Sepolia tx 0xd00a…7d7c](https://sepolia.etherscan.io/tx/0xd00a0fbdce33de88a1fb0dec8d3e676d582666c5729a2008b38dc404fd167d7c) |
 | ENS names (Sepolia, ENSv2) | [holdormove-lp.eth](https://sepolia.app.ens.domains/holdormove-lp.eth) · [holdormove-orchestrator.eth](https://sepolia.app.ens.domains/holdormove-orchestrator.eth) |
