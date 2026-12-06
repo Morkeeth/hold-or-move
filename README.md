@@ -18,12 +18,12 @@ On Sepolia on 6 Dec 2026 it moved two positions, and the next check on each said
 
 Dollar figures carry one of three labels. **Projected** is the 24-hour fee replay. **Quoted** is the cost priced before sending. **Mined** is the cost with the gas the transaction really used.
 
-| Move | Projected gain over holding | Cost quoted | Cost mined |
+| Move | Projected net gain over holding, after costs | Cost quoted | Cost mined |
 |---|---|---|---|
 | A, $20,000 | $260.90 | $10.21 | $10.10 |
 | B, $5,000 | $9.09 | $2.30 | $2.21 |
 
-The swap is priced on mainnet and not executed on Sepolia, so the mined cost is mined gas plus the quoted swap.
+The swap is priced on mainnet and not executed on Sepolia, so the mined cost is the gas the move used, plus the quoted swap and its estimated gas.
 
 ## Try it in one command
 
@@ -33,11 +33,11 @@ python3 -m http.server -d web 8000      # then open http://localhost:8000
 
 No install and no wallet. The page plays the saved Sepolia run and resolves both ENS names live on Sepolia. Tests: `npm install && npm test`. The full local run is under [Run it](#run-it).
 
-## One owner, one morning
+## Example
 
-Before: Sam holds $20,000 of ETH/USDC in a v4 range. ETH falls below it overnight. The position earns nothing, and Sam has to guess whether re-centring is worth a swap and gas.
+Say you hold $20,000 of ETH/USDC in a v4 range. ETH falls below it overnight. The position earns nothing, and you have to guess whether re-centring is worth a swap and gas.
 
-After: the agent has already priced it. The screen says "Move, $260.90 more than holding after swap and gas, projected over 24 hours". Sam signs one transaction with a cost cap. The agent checks gas again, checks both ENS names, and sends. A minute later it checks the new position and says hold.
+With Hold or Move, the agent has already priced it. The screen says "Move, +$260.90, more than holding, after swap and gas" for the next 24 hours. That figure is projected. You sign one transaction with a cost cap. The agent checks gas again, checks both ENS names, and sends. A minute later it checks the new position and says hold.
 
 ## For judges
 
@@ -54,7 +54,7 @@ After: the agent has already priced it. The screen says "Move, $260.90 more than
 
 ![The decision screen: move, $260.90 more than holding after swap and gas, projected over 24 hours](docs/decision.png)
 
-The bet behind it: agents are better at admin than at finding new trades. Hold or Move does one piece of admin for one position. It checks the position, prices the re-centre, acts only if the move pays, and keeps the record. It also shows what each decision cost to make.
+I think agents are better at admin than at finding new trades. Hold or Move does one piece of admin for one position. It checks the position, prices the re-centre, acts only if the move pays, and keeps the record. It also shows what each decision cost to make.
 
 ## What it does
 
@@ -63,7 +63,7 @@ The bet behind it: agents are better at admin than at finding new trades. Hold o
 3. **Decides.** It decides MOVE only if the extra fees, minus the swap and gas, clear a floor the owner sets. Otherwise it decides HOLD and says why.
 4. **Asks, then acts.** For a MOVE, the owner signs the exact transaction (EIP-712 over the exact calldata, a cost cap and a deadline). The agent re-prices gas, refuses if the cost now exceeds the cap, sends one PositionManager call that closes the old range and opens the new one, then reports quoted against mined cost.
 
-The screen leads with one number: what the move earns over holding after swap and gas, or what holding keeps.
+The screen shows one number first: how much more the move earns than holding, after swap and gas, or what holding keeps.
 
 ## Names for the agents (ENS)
 

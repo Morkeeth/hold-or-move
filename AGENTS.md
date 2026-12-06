@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Hold or Move is an agent for one Uniswap v4 liquidity position. It prices a re-centre against holding and moves only if the extra fees beat the swap and the gas. Before it signs and before it sends, it resolves two ENS names and refuses on any mismatch.
+Hold or Move is an agent for one Uniswap v4 liquidity position. It prices a re-centre against holding and moves only if the extra fees beat the swap and the gas. When `policy.json` names its two ENS names, it resolves both before it signs and before it sends, and refuses on any mismatch.
 
 ## Run
 
