@@ -4,6 +4,8 @@ An agent for one Uniswap v4 liquidity position. When the price leaves the range,
 
 On Sepolia on 6 Dec 2026 it moved two positions, and the next check on each said hold.
 
+Where it goes: one admin agent for a whole onchain portfolio, quiet until a chore pays. The pitch, with what is built and what is not: [docs/PITCH.md](docs/PITCH.md).
+
 ## Proof
 
 | What | Link |
